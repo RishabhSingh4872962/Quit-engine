@@ -178,7 +178,13 @@ function Tile({ icon, iconColor, value, unit, label, onPress, children, hint }: 
   );
   const style = [s.tile, { backgroundColor: c.surface, borderColor: c.border }];
   return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityHint={hint} style={({ pressed }) => [style, pressed && s.pressed]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${value}${unit ? ` ${unit}` : ''}, ${label}`}
+      accessibilityHint={hint}
+      style={({ pressed }) => [style, pressed && s.pressed]}
+    >
       {body}
     </Pressable>
   ) : (

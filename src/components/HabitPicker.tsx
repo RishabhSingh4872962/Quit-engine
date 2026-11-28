@@ -62,6 +62,7 @@ export function HabitPicker() {
                 key={id}
                 onPress={() => pick(id)}
                 accessibilityRole="radio"
+                accessibilityLabel={`${habit.name[lang]}, ${habit.tagline[lang]}`}
                 accessibilityState={{ checked: on }}
                 style={({ pressed }) => [s.row, (on || pressed) && { backgroundColor: c.surfaceAlt }]}
               >
@@ -83,6 +84,7 @@ export function HabitPicker() {
                 navigation.navigate('AddHabit');
               }}
               accessibilityRole="button"
+              accessibilityLabel={t('home.addHabit')}
               style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surfaceAlt }]}
             >
               <View style={[s.icon, { backgroundColor: c.surfaceAlt, borderColor: c.border, borderWidth: 1 }]}>

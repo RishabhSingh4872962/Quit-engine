@@ -162,6 +162,7 @@ function HabitCard({ habit, selected, onPress }: { habit: HabitConfig; selected:
   return (
     <Pressable
       accessibilityRole="checkbox"
+      accessibilityLabel={`${habit.name[lang]}, ${habit.tagline[lang]}`}
       accessibilityState={{ checked: selected }}
       onPress={() => {
         void Haptics.selectionAsync();
