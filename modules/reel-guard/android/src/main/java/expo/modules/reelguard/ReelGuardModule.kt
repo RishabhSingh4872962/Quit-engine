@@ -122,6 +122,14 @@ class ReelGuardModule : Module() {
       ReelGuardService.instance?.applyRules()
     }
 
+    // Private mode: recent apps shows a blank card instead of the app's screen (Android 13+).
+    Function("setRecentsHidden") { hidden: Boolean ->
+      val activity = appContext.currentActivity ?: return@Function false
+      if (Build.VERSION.SDK_INT < 33) return@Function false
+      activity.runOnUiThread { activity.setRecentsScreenshotEnabled(!hidden) }
+      true
+    }
+
     // "Silence notifications while focusing": Do Not Disturb access, its settings page, start/end.
     Function("dndAccess") { FocusDnd.hasAccess(context) }
     Function("openDndAccess") {

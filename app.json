@@ -52,6 +52,10 @@
       ],
       "@react-native-community/datetimepicker",
       [
+        "expo-local-authentication",
+        { "faceIDPermission": "Quit Engine uses Face ID to keep the app locked on shared phones." }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/android-icon-monochrome.png",

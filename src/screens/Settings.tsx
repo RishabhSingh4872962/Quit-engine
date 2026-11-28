@@ -10,6 +10,7 @@ import { HabitId } from '../habits/types';
 import { LANGS, setLanguage, useLang } from '../i18n';
 import { actions } from '../lib/actions';
 import { FAMILY_DNS, openNetworkSettings, setAdultBlock, useAdultBlock } from '../lib/adult';
+import { canLock, LOCK_AFTER_OPTIONS, recentsHidingAvailable, setHideRecents, setLock, setLockAfter, useHideRecents, useLock, useLockAfter } from '../lib/privacy';
 import {
   backupNow,
   deleteBackupAndAccount,
@@ -67,6 +68,7 @@ export function SettingsScreen() {
       <GateSettings />
       <AdultSettings />
       <NotificationSettings />
+      <PrivacySettings />
       <GeneralSettings />
       {remote.cloudBackupEnabled() && <BackupSettings />}
 
@@ -501,6 +503,55 @@ function NotificationSettings() {
         />
       )}
     </>
+  );
+}
+
+/** Private mode for shared phones: app lock and a blank card in recent apps. */
+function PrivacySettings() {
+  const { t } = useTranslation();
+  const lock = useLock();
+  const after = useLockAfter();
+  const hideRecents = useHideRecents();
+  if (Platform.OS !== 'android') return null;
+  const toggleLock = async (on: boolean) => {
+    if (on && !(await canLock())) {
+      return Alert.alert(t('privacy.noLock'), t('privacy.noLockBody'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('privacy.openSecurity'), onPress: () => void Linking.sendIntent('android.settings.SECURITY_SETTINGS').catch(() => Linking.openSettings()) },
+      ]);
+    }
+    await setLock(on);
+  };
+  return (
+    <Group label={t('privacy.groupTitle')}>
+      <ToggleRow
+        leading={<RowIcon icon="finger-print" />}
+        title={t('privacy.lockTitle')}
+        sub={t('privacy.lockSub')}
+        value={lock}
+        onChange={(on) => void toggleLock(on)}
+        style={rowPad}
+      />
+      {lock && (
+        <Row icon="timer-outline" title={t('privacy.lockAfter')}>
+          <Segmented
+            options={LOCK_AFTER_OPTIONS.map((n) => ({ value: String(n), label: n ? t('gate.minutes', { count: n / 60 }) : t('privacy.now') }))}
+            value={String(after)}
+            onChange={(v) => setLockAfter(Number(v))}
+          />
+        </Row>
+      )}
+      {recentsHidingAvailable && (
+        <ToggleRow
+          leading={<RowIcon icon="albums-outline" />}
+          title={t('privacy.recentsTitle')}
+          sub={t('privacy.recentsSub')}
+          value={hideRecents}
+          onChange={setHideRecents}
+          style={rowPad}
+        />
+      )}
+    </Group>
   );
 }
 

@@ -1,6 +1,6 @@
 import i18n from './src/i18n'; // initialise translations before anything renders
 import React, { useEffect, useMemo, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,6 +12,8 @@ import { actions } from './src/lib/actions';
 import { syncReelBlock } from './src/lib/blocking';
 import { syncGate } from './src/lib/gate';
 import { syncAdultBlock } from './src/lib/adult';
+import { useAppLock } from './src/lib/privacy';
+import { AppLock } from './src/components/AppLock';
 import { applyReelRules, syncReelLimit } from './src/lib/reels';
 import { initRemoteConfig, remote } from './src/lib/remoteConfig';
 import { resumeRoom } from './src/lib/rooms';
@@ -38,6 +40,7 @@ void setupNotifications().then(syncNotifications);
 routeNotificationTaps();
 
 export default function App() {
+  const lock = useAppLock(); // private mode: covers the app until the owner unlocks it
   const c = useColors();
   const theme = useMemo(() => navTheme(c), [c]);
   const navRef = useNavigationContainerRef();
@@ -92,7 +95,15 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <Navigation theme={theme} linking={linking} ref={navRef} onReady={onNavChange} onStateChange={onNavChange} />
+      {/* While locked, screen readers must not reach the app underneath either. */}
+      <View style={s.fill} importantForAccessibility={lock.locked ? 'no-hide-descendants' : 'auto'}>
+        <Navigation theme={theme} linking={linking} ref={navRef} onReady={onNavChange} onStateChange={onNavChange} />
+      </View>
+      {lock.locked && <AppLock onUnlock={() => void lock.unlock()} />}
     </SafeAreaProvider>
   );
 }
+
+const s = StyleSheet.create({
+  fill: { flex: 1 },
+});
