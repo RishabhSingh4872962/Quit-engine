@@ -146,6 +146,12 @@
         }
       ]
     ],
-    "scheme": "quitengine"
+    "scheme": "quitengine",
+    "extra": {
+      "eas": {
+        "projectId": "b12b9a5c-3249-4069-8f9a-2ee9e934ea6b"
+      }
+    },
+    "owner": "shrish-123"
   }
 }
