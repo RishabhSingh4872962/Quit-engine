@@ -45,6 +45,8 @@ interface ReelGuardModule {
   setGate(json: string | null): void;
   /** "Count in browsers": Shorts/Reels pages in browsers, read from the address bar only. */
   setWeb(on: boolean): void;
+  /** "Block adult sites": { extra: string[] (domains), note: string } or null = off. Address bar host only. */
+  setAdult(json: string | null): void;
   /** Do Not Disturb access granted (needed for "silence notifications while focusing"). */
   dndAccess(): boolean;
   openDndAccess(): void;

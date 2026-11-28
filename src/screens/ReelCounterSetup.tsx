@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useNavigation } from '@react-navigation/native';
+import { StaticScreenProps, useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { actions } from '../lib/actions';
 import { useColors } from '../theme';
@@ -14,14 +14,16 @@ import { IconButton } from '../components/IconButton';
 import { Screen } from '../components/Screen';
 
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
+type Props = StaticScreenProps<{ purpose?: 'adult' } | undefined>;
 
 /**
  * Prominent disclosure for the Accessibility Service (Google Play policy): its own screen,
  * says what is read and what isn't, how data is used, and needs an explicit "I agree".
  * Declining is fine: the app keeps working without reel counting.
  */
-export function ReelCounterSetupScreen() {
+export function ReelCounterSetupScreen({ route }: Props) {
   const { t } = useTranslation();
+  const adult = route.params?.purpose === 'adult'; // someone who tracks adult content, maybe not reels
   const c = useColors();
   const navigation = useNavigation();
 
@@ -39,9 +41,9 @@ export function ReelCounterSetupScreen() {
       </View>
 
       <Animated.View entering={FadeIn.duration(400)} style={s.hero}>
-        <GlowMark icon="film" size={88} style={s.badge} />
-        <AppText variant="title" center>{t('reels.setupTitle')}</AppText>
-        <AppText variant="muted" center>{t('reels.setupIntro')}</AppText>
+        <GlowMark icon={adult ? 'shield-checkmark' : 'film'} size={88} style={s.badge} />
+        <AppText variant="title" center>{adult ? t('adult.setupTitle') : t('reels.setupTitle')}</AppText>
+        <AppText variant="muted" center>{adult ? t('adult.setupIntro') : t('reels.setupIntro')}</AppText>
       </Animated.View>
 
       <Card style={s.card}>
@@ -51,6 +53,7 @@ export function ReelCounterSetupScreen() {
         {row('school-outline', t('reels.reads3'), c.accent)}
         {row('pause-circle-outline', t('reels.reads4'), c.accent)}
         {row('globe-outline', t('reels.reads5'), c.accent)}
+        {row('shield-checkmark-outline', t('reels.reads6'), c.accent)}
       </Card>
 
       <Card style={s.card}>

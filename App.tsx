@@ -11,6 +11,7 @@ import { initPremium } from './src/lib/premium';
 import { actions } from './src/lib/actions';
 import { syncReelBlock } from './src/lib/blocking';
 import { syncGate } from './src/lib/gate';
+import { syncAdultBlock } from './src/lib/adult';
 import { applyReelRules, syncReelLimit } from './src/lib/reels';
 import { initRemoteConfig, remote } from './src/lib/remoteConfig';
 import { resumeRoom } from './src/lib/rooms';
@@ -58,6 +59,7 @@ export default function App() {
     applyReelRules(remote.reelRules()); // fixes for changed Instagram/YouTube screens, without an app update
     syncReelLimit(); // limit, bubble and their texts
     syncGate(); // pause before opening (apps, texts)
+    syncAdultBlock(); // adult sites in browsers (on/off, extra domains, note)
     syncReelBlock(); // blocking rules (also turns them off if Premium ended)
     actions.checkReelLimit(); // a day over the reel limit ends the reel-free streak
     awardDaysOnTrack(); // the plant grows with each day on track (after the reel check, so a slip day doesn't count)
@@ -73,6 +75,7 @@ export default function App() {
       syncReelLimit(); // texts shown by the service follow the app language
       syncReelBlock();
       syncGate();
+      syncAdultBlock();
     };
     i18n.on('languageChanged', onLang);
     return () => {

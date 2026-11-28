@@ -3,7 +3,7 @@ import type Ionicons from '@expo/vector-icons/Ionicons';
 
 export type Lang = 'en' | 'hi';
 
-export type HabitId = 'reels' | 'nicotine' | 'noContact' | 'nailBiting' | 'skinPicking';
+export type HabitId = 'reels' | 'porn' | 'nicotine' | 'noContact' | 'nailBiting' | 'skinPicking';
 
 export interface HabitConfig {
   id: HabitId;

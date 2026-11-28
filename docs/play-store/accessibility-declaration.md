@@ -27,13 +27,20 @@ features described to the user, with a prominent in-app disclosure, affirmative 
 > 5. Optional "Pause before opening": for apps the user picks (e.g. Instagram, YouTube, games), it notices only
 >    that the app came to the front, counts the open on the phone, and shows a short full-screen breathing pause
 >    with "Not now" (goes to the home screen) and "Open" (continues; no pause again for a grace period the user
->    sets). Nothing inside those apps is read.
+>    sets). Optionally it asks what the app is opened for (a fixed list; the choice is counted on the phone), makes
+>    the breath longer past a daily number of opens the user set, and after a number of minutes the user set
+>    (while that app stays in front) shows a check-in with "Close" (home screen) or "More minutes". Nothing inside
+>    those apps is read.
 > 6. Optional "Count in browsers" (its own consent dialog, off by default): in browsers (Chrome, Samsung Internet,
 >    Firefox, Edge, Brave, Opera, DuckDuckGo), it reads only the text of the address bar (view ID `url_bar` and
 >    equivalents) while the browser is on screen, to notice YouTube Shorts and Instagram Reels pages
 >    (`youtube.com/shorts/…`, `instagram.com/reels/…`). Those count like reels in the apps, and the same limit,
 >    pause and blocking rules apply (Back leaves the page). The address is compared on the phone and never
 >    stored or sent; page content, history and typed text are not read.
+> 7. Optional "Block adult sites" (for people tracking the "Adult content" habit; its own consent dialog, off by
+>    default): in the same browsers it reads only the address bar text, takes the site's host name and compares it
+>    on the phone with a list of adult sites. On a match it presses Back and shows a short note. The address is
+>    never stored, logged or sent; page content, history and typed text are not read.
 >
 >    If an app changes its screens and those view IDs stop matching, a backup checks only whether the app's own
 >    "Reels"/"Shorts" bottom-bar tab is the selected one (its label), and counts the next reel when the main list's
@@ -49,7 +56,8 @@ The service stores only per-day reel counts and time (60 days, on device).
 
 **Prominent disclosure:** the `ReelCounterSetup` screen (Home → "Reels today" → "Turn on reel counting"), shown before the user is
 sent to Android settings. It lists what is read, what is never read, and where data is stored, with "I agree, turn it on" and
-"Not now" buttons. YouTube study mode shows a second consent dialog before it turns on.
+"Not now" buttons (when opened for adult-site blocking, the same screen with that title). YouTube study mode, "Count in
+browsers" and "Block adult sites" each show their own consent dialog before they turn on.
 
 **Video link:** an unlisted YouTube link (see the script below).
 

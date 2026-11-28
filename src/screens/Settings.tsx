@@ -9,6 +9,7 @@ import { HABIT_LIST, HABITS } from '../habits';
 import { HabitId } from '../habits/types';
 import { LANGS, setLanguage, useLang } from '../i18n';
 import { actions } from '../lib/actions';
+import { FAMILY_DNS, openNetworkSettings, setAdultBlock, useAdultBlock } from '../lib/adult';
 import {
   backupNow,
   deleteBackupAndAccount,
@@ -41,6 +42,7 @@ import { useCheckin, useHabitState, useMilestoneAlerts, useTracked } from '../li
 import { makePalette, radius, useColors } from '../theme';
 import { pinStreakWidget } from '../widget';
 import { AppText } from '../components/AppText';
+import { Button } from '../components/Button';
 import { Group, Row, RowIcon, RowLetter, rowPad } from '../components/Group';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
@@ -63,6 +65,7 @@ export function SettingsScreen() {
       {premiumAvailable && <PremiumSettings />}
       <ReelSettings />
       <GateSettings />
+      <AdultSettings />
       <NotificationSettings />
       <GeneralSettings />
       {remote.cloudBackupEnabled() && <BackupSettings />}
@@ -364,6 +367,63 @@ function GateSettings() {
   );
 }
 
+/** Adult content (habit "porn"): block adult sites in browsers, and a guide to the phone-wide family DNS. */
+function AdultSettings() {
+  const { t } = useTranslation();
+  const c = useColors();
+  const navigation = useNavigation();
+  const tracked = useTracked();
+  const on = useAdultBlock();
+  const { enabled } = useReelCounter(1);
+  const [dnsOpen, setDnsOpen] = useState(false);
+  if (Platform.OS !== 'android' || !tracked.includes('porn')) return null;
+  const setBlock = (next: boolean) =>
+    next
+      ? Alert.alert(t('adult.consentTitle'), t('adult.consentBody'), [
+          { text: t('reels.notNow'), style: 'cancel' },
+          { text: t('adult.consentAgree'), onPress: () => setAdultBlock(true) },
+        ])
+      : setAdultBlock(false);
+  return (
+    <Group label={t('adult.groupTitle')}>
+      {reelCounterAvailable && !enabled && (
+        <Row
+          icon="shield-checkmark-outline"
+          title={t('adult.needService')}
+          sub={t('adult.needServiceSub')}
+          onPress={() => navigation.navigate('ReelCounterSetup', { purpose: 'adult' })}
+        />
+      )}
+      {reelCounterAvailable && enabled && (
+        <ToggleRow
+          leading={<RowIcon icon="shield-checkmark-outline" />}
+          title={t('adult.blockTitle')}
+          sub={t('adult.blockSub')}
+          value={on}
+          onChange={setBlock}
+          style={rowPad}
+        />
+      )}
+      <Row
+        icon="globe-outline"
+        title={t('adult.dnsTitle')}
+        sub={t('adult.dnsSub')}
+        chevron={false}
+        right={<Ionicons name={dnsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={c.textMuted} />}
+        onPress={() => setDnsOpen(!dnsOpen)}
+      />
+      {dnsOpen && (
+        <View style={[rowPad, s.dns]}>
+          <AppText variant="caption">{t('adult.dnsSteps')}</AppText>
+          <AppText selectable style={[s.dnsHost, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}>{FAMILY_DNS}</AppText>
+          <AppText variant="caption">{t('adult.dnsNote')}</AppText>
+          <Button variant="soft" icon="settings-outline" label={t('adult.dnsOpen')} onPress={() => void openNetworkSettings()} />
+        </View>
+      )}
+    </Group>
+  );
+}
+
 function NotificationSettings() {
   const { t } = useTranslation();
   const lang = useLang();
@@ -541,6 +601,8 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   title: { marginBottom: 20 },
   remove: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  dns: { gap: 10 },
+  dnsHost: { fontSize: 15, lineHeight: 22, fontWeight: '600', paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.md, borderWidth: 1 },
   pausesOff: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginTop: 12, borderRadius: radius.md, borderWidth: 1 },
   link: { fontSize: 14, fontWeight: '700' },
   footer: { alignItems: 'center', gap: 6, marginTop: 4 },

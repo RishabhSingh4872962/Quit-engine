@@ -29,7 +29,7 @@ Firebase and RevenueCat are service providers acting for us, so nothing below co
 | Personal info → **Name** | Yes | Optional | No | Account management, App functionality | Google sign-in for backup (Firebase Auth display name) |
 | Personal info → **Email address** | Yes | Optional | No | Account management, App functionality | Google sign-in for backup (Firebase Auth) |
 | Personal info → **User IDs** | Yes | Optional | No | Account management, App functionality | Firebase Auth user ID: Google account for backup, a random anonymous id for rooms |
-| Health and fitness → **Health info** | Yes | Optional | No | App functionality | Cloud backup: which habits are tracked (nicotine, nail biting, skin picking…), quiz answers, streak numbers |
+| Health and fitness → **Health info** | Yes | Optional | No | App functionality | Cloud backup: which habits are tracked (nicotine, adult content, nail biting, skin picking…), quiz answers, streak numbers |
 | Financial info → **Purchase history** | Yes | Optional (only if the user buys) | No | App functionality, Analytics | RevenueCat (subscription status, renewals, refunds) |
 | App activity → **App interactions** | Yes | Required | No | Analytics, App functionality | Google Analytics for Firebase: habit-neutral events and shared screen views (see `src/lib/telemetry.ts`); in rooms (optional): focus status, focus minutes (on leaderboards also per study subject, from a fixed list), finished-session posts, high fives; with an accountability buddy (optional): days on track, focus minutes today, whether today's check-in kept the promise, and "5 more" requests and answers |
 | Audio → **Voice or sound recordings** | Yes | Optional | **Yes** (processed ephemerally) | App functionality | Voice calls in invite-only rooms, streamed live through LiveKit; never recorded or stored |
@@ -74,7 +74,8 @@ to "Optional".
   by the allow-list in `src/lib/telemetry.ts`. Keep it an allow-list.
 - No reel counts, screen time, blocking rules or YouTube channel names may leave the phone.
 - The journal (urge triggers and strength, promises, moods, notes) never leaves the phone and is not in the backup.
-- "Count in browsers" reads web addresses on the phone only; never log, store or send them (it would be Web browsing history).
+- "Count in browsers" and "Block adult sites" read web addresses on the phone only; never log, store or send them (it would be Web browsing history).
+- "Pause before opening" reasons, open counts and check-in closes stay on the phone (like reel counts).
   Analytics only gets `pledge_made` / `checkin_done` with no parameters.
 - Don't add RevenueCat customer attributes (email, name) or ad-ID integrations. Either one would add Personal info or
   Device ID rows for RevenueCat.

@@ -38,7 +38,7 @@ Profiles in [`eas.json`](../../eas.json): `development` (dev client APK), `previ
 | Ads | No ads |
 | App access | All features available without special access. Add a note that Premium features are shown in the accessibility demo video |
 | Target audience | 13 and over (not designed for children) |
-| Content rating | Questionnaire: utility/productivity; answer *yes* to "references to tobacco" (quitting cigarettes/gutka) and *no* to everything else |
+| Content rating | Questionnaire: utility/productivity; answer *yes* to "references to tobacco" (quitting cigarettes/gutka). The "Adult content" habit names porn as a habit to quit but shows no sexual content: answer the sexual-content questions *no* (no depictions), and expect a possibly higher rating if the questionnaire asks about sexual *references*. Answer *no* to everything else |
 | Data safety | [data-safety.md](data-safety.md) |
 | Sensitive permissions → Accessibility API | [accessibility-declaration.md](accessibility-declaration.md), plus the unlisted YouTube video |
 | Exact alarms | Nothing to declare: the app uses `SCHEDULE_EXACT_ALARM` (the user allows it in Android settings), not the restricted `USE_EXACT_ALARM`. Used so the "focus session complete" alert rings on time, and so focus Do Not Disturb ends exactly with the session |

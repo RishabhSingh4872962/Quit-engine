@@ -80,6 +80,9 @@ data class ReelRule(
 /** A browser and its address bar's view IDs: the only thing "count in browsers" reads there. */
 data class WebRule(val pkg: String, val urlIds: List<String>)
 
+/** "Block adult sites" (habit Adult content): extra domains from Remote Config and the note shown after going back. */
+data class AdultConfig(val extra: Set<String>, val note: String)
+
 /**
  * Per-day reel counts and time, kept in SharedPreferences so the service can write them while
  * the JS app isn't running. Only numbers per app per day are stored, nothing about the reels.
@@ -132,6 +135,59 @@ object ReelStore {
 
   fun setWeb(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("web", on).apply()
   fun webOn(ctx: Context) = prefs(ctx).getBoolean("web", false)
+
+  // ---- "Block adult sites": only the host in the browser's address bar is matched, never stored ----
+
+  /** Well-known adult sites (subdomains match too); Remote Config `adult_domains` adds more. */
+  private val ADULT_DOMAINS = setOf(
+    "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com", "youporn.com", "tube8.com",
+    "spankbang.com", "eporner.com", "txxx.com", "hqporner.com", "porntrex.com", "beeg.com", "tnaflix.com",
+    "drtuber.com", "youjizz.com", "motherless.com", "porn.com", "4tube.com", "fapello.com", "nhentai.net",
+    "e-hentai.org", "hanime.tv", "chaturbate.com", "stripchat.com", "bongacams.com", "livejasmin.com",
+    "cam4.com", "camsoda.com", "myfreecams.com", "onlyfans.com", "fansly.com", "brazzers.com", "bangbros.com",
+    "realitykings.com", "naughtyamerica.com", "antarvasna.com", "xvideos2.com", "xhamster.desi", "pornhat.com",
+  )
+  /** Parts of a host name that only adult sites use. */
+  private val ADULT_WORDS = listOf("porn", "xxx", "hentai", "xvideo", "xnxx", "xhamster", "redtube", "youporn", "rule34", "nsfw", "onlyfans", "chaturbate")
+  /** Top-level domains reserved for adult content. */
+  private val ADULT_TLDS = listOf(".xxx", ".porn", ".adult", ".sex")
+
+  fun setAdult(ctx: Context, json: String?) {
+    prefs(ctx).edit().apply { if (json.isNullOrBlank()) remove("adult") else putString("adult", json) }.apply()
+    adultLoaded = false
+  }
+
+  @Volatile private var adultLoaded = false
+  @Volatile private var adultCached: AdultConfig? = null
+
+  /** null = blocking is off. */
+  fun adultConfig(ctx: Context): AdultConfig? {
+    if (!adultLoaded) {
+      adultCached = try {
+        prefs(ctx).getString("adult", null)?.let { JSONObject(it) }?.let { o ->
+          AdultConfig(o.optJSONArray("extra")?.strings()?.map { it.trim().lowercase() }?.toSet().orEmpty(), o.optString("note", ""))
+        }
+      } catch (e: Exception) {
+        null
+      }
+      adultLoaded = true
+    }
+    return adultCached
+  }
+
+  /** The host in an address bar's text ("https://www.example.com/x" or "example.com"), without www./m. */
+  fun hostOf(address: String): String? {
+    val host = address.trim().lowercase().substringAfter("://")
+      .substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
+      .removePrefix("www.").removePrefix("m.")
+    return host.takeIf { '.' in it && ' ' !in it && it.length <= 253 }
+  }
+
+  fun isAdultHost(host: String, extra: Set<String>): Boolean =
+    ADULT_TLDS.any { host.endsWith(it) } ||
+      ADULT_WORDS.any { it in host } ||
+      (ADULT_DOMAINS.any { host == it || host.endsWith(".$it") }) ||
+      extra.any { host == it || host.endsWith(".$it") }
 
   private fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
   private fun day(time: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(time))

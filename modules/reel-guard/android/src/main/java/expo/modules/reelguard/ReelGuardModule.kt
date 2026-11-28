@@ -116,6 +116,12 @@ class ReelGuardModule : Module() {
       ReelGuardService.instance?.applyRules()
     }
 
+    // "Block adult sites": { extra: [domains], note } or null = off.
+    Function("setAdult") { json: String? ->
+      ReelStore.setAdult(context, json)
+      ReelGuardService.instance?.applyRules()
+    }
+
     // "Silence notifications while focusing": Do Not Disturb access, its settings page, start/end.
     Function("dndAccess") { FocusDnd.hasAccess(context) }
     Function("openDndAccess") {

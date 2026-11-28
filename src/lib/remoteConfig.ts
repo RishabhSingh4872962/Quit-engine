@@ -12,6 +12,7 @@ const DEFAULTS = {
   reel_rules: '', // JSON detection rules for the reel counter; '' = built-in (see modules/reel-guard)
   media_catalog: '', // JSON array of extra sounds, music, guided audio and videos (see src/media/catalog.ts)
   learn_decks: '', // JSON array of extra question decks for "Learn instead" (see src/learn/decks.ts)
+  adult_domains: '', // JSON array of extra adult site domains to block in browsers (see src/lib/adult.ts)
 };
 
 export function initRemoteConfig() {
@@ -32,6 +33,7 @@ export const remote = {
   reelRules: () => getValue(getRemoteConfig(), 'reel_rules').asString(),
   mediaCatalog: () => getValue(getRemoteConfig(), 'media_catalog').asString(),
   learnDecks: () => getValue(getRemoteConfig(), 'learn_decks').asString(),
+  adultDomains: () => getValue(getRemoteConfig(), 'adult_domains').asString(),
   paywallAfterOnboarding: () => getValue(getRemoteConfig(), 'paywall_after_onboarding').asBoolean(),
   breathingRounds: () => clamp(getValue(getRemoteConfig(), 'breathing_rounds').asNumber() || 4, 1, 10),
 };

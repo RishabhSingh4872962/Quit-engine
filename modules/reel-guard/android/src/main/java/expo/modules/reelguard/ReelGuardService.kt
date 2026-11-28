@@ -78,7 +78,8 @@ class ReelGuardService : AccessibilityService() {
 
   // "Pause before opening" and app opens: the watched app in front right now (null = something else).
   private var watched: Set<String> = emptySet()
-  private var webRules: Map<String, WebRule> = emptyMap() // browsers, only with "count in browsers" on
+  private var webRules: Map<String, WebRule> = emptyMap() // browsers, only with "count in browsers" or "block adult sites" on
+  private var countWeb = false // "count in browsers" (shorts/reels pages count for their app)
   private var lastWebPage: String? = null
   private var via: String? = null // the browser the current short is in (null = the app itself)
   private var front: String? = null
@@ -151,7 +152,9 @@ class ReelGuardService : AccessibilityService() {
    */
   fun applyRules() {
     rules = ReelStore.rules(this).associateBy { it.pkg }
-    webRules = if (ReelStore.webOn(this)) ReelStore.WEB_RULES.associateBy { it.pkg } else emptyMap()
+    countWeb = ReelStore.webOn(this)
+    val browsers = countWeb || ReelStore.adultConfig(this) != null
+    webRules = if (browsers) ReelStore.WEB_RULES.associateBy { it.pkg } else emptyMap()
     watched = rules.keys + ReelStore.gateConfig(this)?.apps.orEmpty() + webRules.keys
     serviceInfo = serviceInfo?.apply { packageNames = watched.toTypedArray() }
     if (debug) dlog("watching $watched")
@@ -233,7 +236,14 @@ class ReelGuardService : AccessibilityService() {
     val root = apps.firstOrNull { it.isActive }?.root
     val pkg = root?.packageName?.toString()
     val rule = pkg?.let { rules[it] }
-    val web = if (root != null && rule == null) pkg?.let { webRules[it] }?.let { webShort(root, it) } else null
+    // Browsers: the address bar's text only (never while the user types in it).
+    val address = if (root != null && rule == null) pkg?.let { webRules[it] }?.let { addressOf(root, it) } else null
+    if (address != null) {
+      val adult = ReelStore.adultConfig(this)
+      val host = if (adult != null) ReelStore.hostOf(address) else null
+      if (adult != null && host != null && ReelStore.isAdultHost(host, adult.extra)) return blockAdult(adult.note)
+    }
+    val web = if (address != null && countWeb) webShort(address) else null
     val byIds = root != null && rule != null && rule.screenIds.any { id ->
       root.findAccessibilityNodeInfosByViewId("$pkg:id/$id").isNotEmpty()
     }
@@ -402,18 +412,31 @@ class ReelGuardService : AccessibilityService() {
     return walk(root, 0, false)
   }
 
-  /**
-   * In a browser, the short-video page shown in the address bar: the app it counts for and the
-   * page's id. Only the address bar's text is read (not while the user is typing in it), matched
-   * here and never stored.
-   */
-  private fun webShort(root: AccessibilityNodeInfo, web: WebRule): Pair<String, String>? {
+  /** A browser's address bar text; null while the user is typing in it. Matched here, never stored. */
+  private fun addressOf(root: AccessibilityNodeInfo, web: WebRule): String? {
     val bar = web.urlIds.firstNotNullOfOrNull { root.findAccessibilityNodeInfosByViewId("${web.pkg}:id/$it").firstOrNull() }
       ?: return null
     if (bar.isFocused) return null
-    val address = bar.text?.toString() ?: return null
+    return bar.text?.toString()
+  }
+
+  /** The short-video page in an address: the app it counts for and the page's id. */
+  private fun webShort(address: String): Pair<String, String>? {
     for ((re, app) in WEB_SHORTS) re.find(address)?.let { return app to (it.groupValues.getOrNull(1) ?: "") }
     return null
+  }
+
+  /** An adult site in a browser: back out of it, with a short kind note. The address is never logged. */
+  private fun blockAdult(note: String) {
+    val now = SystemClock.elapsedRealtime()
+    if (now - lastBlockAt < 1_500) return
+    lastBlockAt = now
+    performGlobalAction(GLOBAL_ACTION_BACK)
+    if (note.isNotEmpty()) showNudge(note)
+    // A page that is still loading can swallow that Back, and a still page sends no new events:
+    // look again shortly (each look backs out again while the site is still there).
+    handler.postDelayed({ checkScreen() }, 1_700)
+    if (debug) dlog("adult site blocked")
   }
 
   /** A browser shows each short at its own address: a new address is the next short. */
