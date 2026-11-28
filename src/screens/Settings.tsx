@@ -10,7 +10,19 @@ import { HabitId } from '../habits/types';
 import { LANGS, setLanguage, useLang } from '../i18n';
 import { actions } from '../lib/actions';
 import { FAMILY_DNS, openNetworkSettings, setAdultBlock, useAdultBlock } from '../lib/adult';
-import { canLock, LOCK_AFTER_OPTIONS, recentsHidingAvailable, setHideRecents, setLock, setLockAfter, useHideRecents, useLock, useLockAfter } from '../lib/privacy';
+import {
+  canLock,
+  LOCK_AFTER_OPTIONS,
+  readNeutralIcon,
+  recentsHidingAvailable,
+  setHideRecents,
+  setLock,
+  setLockAfter,
+  setNeutralIcon,
+  useHideRecents,
+  useLock,
+  useLockAfter,
+} from '../lib/privacy';
 import {
   backupNow,
   deleteBackupAndAccount,
@@ -512,6 +524,7 @@ function PrivacySettings() {
   const lock = useLock();
   const after = useLockAfter();
   const hideRecents = useHideRecents();
+  const [neutral, setNeutral] = useState(readNeutralIcon);
   if (Platform.OS !== 'android') return null;
   const toggleLock = async (on: boolean) => {
     if (on && !(await canLock())) {
@@ -541,6 +554,18 @@ function PrivacySettings() {
           />
         </Row>
       )}
+      <Row icon="apps-outline" title={t('privacy.iconTitle')} note={t('privacy.iconNote')}>
+        <Segmented
+          options={[
+            { value: 'app', label: 'Quit Engine' },
+            { value: 'neutral', label: t('privacy.iconNeutral') },
+          ]}
+          value={neutral ? 'neutral' : 'app'}
+          onChange={(v) => {
+            if (setNeutralIcon(v === 'neutral')) setNeutral(v === 'neutral');
+          }}
+        />
+      </Row>
       {recentsHidingAvailable && (
         <ToggleRow
           leading={<RowIcon icon="albums-outline" />}

@@ -106,6 +106,7 @@
           "jvmArgs": "-Xmx4096m -XX:MaxMetaspaceSize=1024m"
         }
       ],
+      "./plugins/withNeutralIcon",
       [
         "expo-splash-screen",
         {

@@ -62,6 +62,24 @@ export async function setLock(on: boolean) {
   return true;
 }
 
+/** The plain "Focus" home-screen icon instead of Quit Engine's (Android). Read from the system. */
+export function readNeutralIcon() {
+  try {
+    return ReelGuard?.isNeutralIcon() ?? false;
+  } catch {
+    return false;
+  }
+}
+
+export function setNeutralIcon(on: boolean) {
+  try {
+    return ReelGuard?.setNeutralIcon(on) ?? false;
+  } catch (e) {
+    reportError(e, 'neutral icon');
+    return false;
+  }
+}
+
 export function setHideRecents(on: boolean) {
   storage.set(RECENTS_KEY, on);
   applyHideRecents();

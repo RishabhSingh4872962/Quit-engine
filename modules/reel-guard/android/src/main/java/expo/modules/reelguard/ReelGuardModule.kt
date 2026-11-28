@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import expo.modules.kotlin.exception.Exceptions
@@ -120,6 +121,34 @@ class ReelGuardModule : Module() {
     Function("setAdult") { json: String? ->
       ReelStore.setAdult(context, json)
       ReelGuardService.instance?.applyRules()
+    }
+
+    // Private mode: the plain "Focus" launcher icon instead of Quit Engine's (activity-aliases from
+    // plugins/withNeutralIcon.js). The new entry is enabled before the old one is disabled, so the
+    // launcher never has none. False if this build has no aliases.
+    Function("setNeutralIcon") { on: Boolean ->
+      val pm = context.packageManager
+      val pkg = context.packageName
+      fun set(alias: String, enabled: Boolean) = pm.setComponentEnabledSetting(
+        ComponentName(pkg, "$pkg$alias"),
+        if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+        PackageManager.DONT_KILL_APP,
+      )
+      try {
+        if (on) { set(".MainNeutral", true); set(".MainDefault", false) } else { set(".MainDefault", true); set(".MainNeutral", false) }
+        true
+      } catch (e: IllegalArgumentException) {
+        false
+      }
+    }
+    Function("isNeutralIcon") {
+      val pkg = context.packageName
+      try {
+        context.packageManager.getComponentEnabledSetting(ComponentName(pkg, "$pkg.MainNeutral")) ==
+          PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      } catch (e: IllegalArgumentException) {
+        false
+      }
     }
 
     // Private mode: recent apps shows a blank card instead of the app's screen (Android 13+).
