@@ -16,11 +16,18 @@ export interface GatePrefs {
   apps: string[]; // package ids
   breath: number; // seconds
   grace: number; // minutes without a pause after choosing "Open"
+  why: boolean; // after the breath, ask what the app is opened for
+  limit: number; // opens a day before each open needs a longer breath (0 = no limit)
+  checkin: number; // minutes inside the app before "still on purpose?" (0 = never)
 }
 
 export const BREATH_OPTIONS = [5, 10, 15] as const;
 export const GRACE_OPTIONS = [5, 15, 30] as const;
-const DEFAULT_GATE: GatePrefs = { apps: [], breath: 10, grace: 15 };
+export const OPEN_LIMIT_OPTIONS = [0, 5, 10, 20] as const;
+export const CHECKIN_OPTIONS = [0, 5, 10, 15] as const;
+/** "What for?" reasons, in this order (stats keys w0…w3); the last one is "just to scroll". */
+export const REASONS = ['reply', 'post', 'look', 'scroll'] as const;
+const DEFAULT_GATE: GatePrefs = { apps: [], breath: 10, grace: 15, why: true, limit: 0, checkin: 0 };
 const KEY = 'gate.prefs';
 
 const parse = (raw: string | undefined): GatePrefs => {
@@ -71,6 +78,9 @@ export function syncGate() {
         apps: p.apps,
         breath: p.breath,
         grace: p.grace,
+        why: p.why,
+        limit: p.limit,
+        checkin: p.checkin,
         names,
         text: {
           title: t('gate.title'),
@@ -82,6 +92,13 @@ export function syncGate() {
           opensOther: t('gate.opensOther'),
           stay: t('gate.stay'),
           open: t('gate.open'),
+          whyAsk: t('gate.whyAsk'),
+          reasons: REASONS.map((r) => t(`gate.reasons.${r}`)),
+          overSub: t('gate.overSub'),
+          checkTitle: t('gate.checkTitle'),
+          checkSub: t('gate.checkSub'),
+          checkClose: t('gate.checkClose'),
+          checkMore: t('gate.checkMore'),
         },
       }),
     );

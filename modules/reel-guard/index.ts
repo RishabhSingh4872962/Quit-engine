@@ -4,7 +4,11 @@ import type { EventSubscription } from 'expo';
 export interface ReelDay {
   day: string; // YYYY-MM-DD, local time
   // by package id; opens = times the app came to the front, skips = "Not now" on the pause before opening
-  apps: Record<string, { count: number; ms: number; opens?: number; skips?: number; fallback?: number }>;
+  // closed = "Close" at a check-in; w0…w5 = opens for each "what for?" reason (w3 = just to scroll)
+  apps: Record<string, {
+    count: number; ms: number; opens?: number; skips?: number; fallback?: number; closed?: number;
+    w0?: number; w1?: number; w2?: number; w3?: number;
+  }>;
   hours: number[]; // reels per hour of the day (0–23), all apps together
 }
 
@@ -33,8 +37,10 @@ interface ReelGuardModule {
   /** Opens an installed app by package; false if it can't be opened. */
   openApp(pkg: string): boolean;
   /**
-   * "Pause before opening": { apps: string[], breath: seconds, grace: minutes, names: {pkg: name},
-   * text: { title, breatheIn, breatheOut, ask, opensOne, opensOther, stay, open } }; null = off.
+   * "Pause before opening": { apps: string[], breath: seconds, grace: minutes, why: boolean, limit: opens a day
+   * (0 = none), checkin: minutes (0 = never), names: {pkg: name}, text: { title, breatheIn, breatheOut, ask,
+   * opensOne, opensOther, stay, open, whyAsk, reasons: string[], overSub, checkTitle, checkSub, checkClose,
+   * checkMore } }; null = off.
    */
   setGate(json: string | null): void;
   /** "Count in browsers": Shorts/Reels pages in browsers, read from the address bar only. */

@@ -53,6 +53,16 @@ data class GateConfig(
   val opensOther: String,
   val stay: String, // "Not now"
   val open: String, // "Open {app}"
+  val why: Boolean = false, // after the breath, ask what the app is opened for
+  val reasons: List<String> = emptyList(), // "To reply to someone", … ; the last one is "Just to scroll"
+  val whyAsk: String = "What are you opening {app} for?",
+  val openLimit: Int = 0, // opens a day before each open needs a longer breath (0 = no limit)
+  val overSub: String = "{count} opens today, more than your {limit}.",
+  val checkinMin: Int = 0, // minutes inside the app before "still on purpose?" (0 = never)
+  val checkTitle: String = "{min} minutes on {app}",
+  val checkSub: String = "Still doing what you came for?",
+  val checkClose: String = "Close {app}",
+  val checkMore: String = "{min} more minutes",
 )
 
 /** How to recognise the reels screen of one app, by Android view IDs (the part after ":id/"). */
@@ -263,6 +273,16 @@ object ReelStore {
         opensOther = t.optString("opensOther", "{count}"),
         stay = t.optString("stay", "Not now"),
         open = t.optString("open", "Open {app}"),
+        why = o.optBoolean("why", false),
+        reasons = t.optJSONArray("reasons")?.strings()?.take(6).orEmpty(),
+        whyAsk = t.optString("whyAsk", "What are you opening {app} for?"),
+        openLimit = o.optInt("limit", 0).coerceIn(0, 500),
+        overSub = t.optString("overSub", "{count} opens today, more than your {limit}."),
+        checkinMin = o.optInt("checkin", 0).coerceIn(0, 120),
+        checkTitle = t.optString("checkTitle", "{min} minutes on {app}"),
+        checkSub = t.optString("checkSub", "Still doing what you came for?"),
+        checkClose = t.optString("checkClose", "Close {app}"),
+        checkMore = t.optString("checkMore", "{min} more minutes"),
       ).takeIf { it.apps.isNotEmpty() }
     }
   } catch (e: Exception) {
@@ -282,6 +302,23 @@ object ReelStore {
   /** "Not now" on the pause: the app wasn't opened. */
   fun addSkip(ctx: Context, pkg: String) {
     val key = "${day(System.currentTimeMillis())}|$pkg|s"
+    val p = prefs(ctx)
+    p.edit().putInt(key, p.getInt(key, 0) + 1).apply()
+    listener?.invoke()
+  }
+
+  /** Why the app was opened (index into the reasons), counted per day. */
+  fun addWhy(ctx: Context, pkg: String, reason: Int) {
+    if (reason !in 0..5) return
+    val key = "${day(System.currentTimeMillis())}|$pkg|w$reason"
+    val p = prefs(ctx)
+    p.edit().putInt(key, p.getInt(key, 0) + 1).apply()
+    listener?.invoke()
+  }
+
+  /** "Close {app}" at a check-in. */
+  fun addClosed(ctx: Context, pkg: String) {
+    val key = "${day(System.currentTimeMillis())}|$pkg|c"
     val p = prefs(ctx)
     p.edit().putInt(key, p.getInt(key, 0) + 1).apply()
     listener?.invoke()
@@ -335,7 +372,10 @@ object ReelStore {
     if (notify) listener?.invoke()
   }
 
-  /** Last `days` days, oldest first: [{ day, apps: { pkg: { count, ms, opens, skips } }, hours: [24 counts] }]. */
+  /**
+   * Last `days` days, oldest first: [{ day, apps: { pkg: { count, ms, opens, skips, closed, w0…w5 } },
+   * hours: [24 counts] }]. w<i> = opens for reason i, closed = closed at a check-in.
+   */
   fun stats(ctx: Context, days: Int): List<Map<String, Any>> {
     val all = prefs(ctx).all
     val cal = Calendar.getInstance()
@@ -359,6 +399,8 @@ object ReelStore {
           "o" -> app + ("opens" to (value as Int))
           "s" -> app + ("skips" to (value as Int))
           "fb" -> app + ("fallback" to (value as Int))
+          "c" -> app + ("closed" to (value as Int))
+          "w0", "w1", "w2", "w3", "w4", "w5" -> app + (parts[2] to (value as Int))
           else -> app
         }
       }

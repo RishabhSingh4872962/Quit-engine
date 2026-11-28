@@ -92,11 +92,33 @@ class ReelGuardService : AccessibilityService() {
       if (front != null) handler.postDelayed(this, 3_000)
     }
   }
-  private val gate by lazy { OpenGate(this) { pkg, open -> gateChoice(pkg, open) } }
+  private val gate by lazy {
+    OpenGate(this, { pkg, open, reason -> gateChoice(pkg, open, reason) }, { pkg, close -> checkChoice(pkg, close) })
+  }
   private val screenOff = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       front = null // unlocking straight into an app counts as opening it
       gate.hide()
+      stopCheckin()
+    }
+  }
+
+  // Check-in: after some minutes inside a paused app, "Still doing what you came for?". Timed per visit:
+  // leaving the app (or the screen going off) cancels it; coming back starts a new one.
+  private var checkPkg: String? = null
+  private var checkSince = 0L
+  private val checkin = object : Runnable {
+    override fun run() {
+      val pkg = checkPkg ?: return
+      val cfg = ReelStore.gateConfig(this@ReelGuardService)
+      if (cfg == null || cfg.checkinMin <= 0 || topApp() != pkg) return stopCheckin()
+      if (gate.showing) { // another pause is up: ask a bit later
+        handler.postDelayed(this, 30_000)
+        return
+      }
+      hideBubble()
+      gate.showCheckin(pkg, cfg, ((System.currentTimeMillis() - checkSince) / 60_000L).toInt().coerceAtLeast(1))
+      if (debug) dlog("check-in $pkg")
     }
   }
 
@@ -683,7 +705,8 @@ class ReelGuardService : AccessibilityService() {
     val opens = ReelStore.addOpen(this, pkg)
     if (debug) dlog("open $pkg ($opens today)")
     val cfg = ReelStore.gateConfig(this) ?: return
-    if (pkg !in cfg.apps || System.currentTimeMillis() < ReelStore.graceUntil(this, pkg)) return
+    if (pkg !in cfg.apps) return
+    if (System.currentTimeMillis() < ReelStore.graceUntil(this, pkg)) return startCheckin(pkg, cfg)
     hideBubble()
     gate.show(pkg, cfg, opens)
     if (debug) dlog("gate $pkg")
@@ -695,15 +718,47 @@ class ReelGuardService : AccessibilityService() {
     if (topApp() == f) return
     front = null
     if (gate.pkg == f) gate.hide()
+    if (checkPkg == f) stopCheckin()
+  }
+
+  private fun startCheckin(pkg: String, cfg: GateConfig) {
+    if (cfg.checkinMin <= 0 || checkPkg == pkg) return
+    checkPkg = pkg
+    checkSince = System.currentTimeMillis()
+    handler.removeCallbacks(checkin)
+    handler.postDelayed(checkin, cfg.checkinMin * 60_000L)
+  }
+
+  private fun stopCheckin() {
+    checkPkg = null
+    handler.removeCallbacks(checkin)
+  }
+
+  /** The answer at a check-in: close the app (home screen), or a few more minutes. */
+  private fun checkChoice(pkg: String, close: Boolean) {
+    if (close) {
+      ReelStore.addClosed(this, pkg)
+      stopCheckin()
+      front = null
+      performGlobalAction(GLOBAL_ACTION_HOME)
+      if (debug) dlog("check-in close $pkg")
+    } else {
+      val min = ReelStore.gateConfig(this)?.checkinMin ?: 0
+      if (min > 0 && checkPkg == pkg) handler.postDelayed(checkin, min * 60_000L)
+      if (debug) dlog("check-in more $pkg")
+    }
   }
 
   /** The user's answer on the pause: open (no pause again for a while) or not now (home screen). */
-  private fun gateChoice(pkg: String, open: Boolean) {
+  private fun gateChoice(pkg: String, open: Boolean, reason: Int) {
     val cfg = ReelStore.gateConfig(this)
     if (open) {
       ReelStore.setGrace(this, pkg, System.currentTimeMillis() + (cfg?.graceMin ?: 10) * 60_000L)
-      if (debug) dlog("gate open $pkg")
+      if (reason >= 0) ReelStore.addWhy(this, pkg, reason)
+      if (cfg != null) startCheckin(pkg, cfg)
+      if (debug) dlog("gate open $pkg why=$reason")
     } else {
+      stopCheckin()
       ReelStore.addSkip(this, pkg)
       front = null
       performGlobalAction(GLOBAL_ACTION_HOME)
@@ -771,6 +826,7 @@ class ReelGuardService : AccessibilityService() {
     hideBubble()
     gate.hide()
     handler.removeCallbacks(frontWatch)
+    stopCheckin()
     runCatching { unregisterReceiver(screenOff) }
     instance = null
     super.onDestroy()

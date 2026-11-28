@@ -31,7 +31,7 @@ import {
   useWebReels,
 } from '../lib/reels';
 import { useBlock } from '../lib/blocking';
-import { BREATH_OPTIONS, GRACE_OPTIONS, installedGateApps, useGate } from '../lib/gate';
+import { BREATH_OPTIONS, CHECKIN_OPTIONS, GRACE_OPTIONS, installedGateApps, OPEN_LIMIT_OPTIONS, useGate } from '../lib/gate';
 import { streakDays, useNow } from '../lib/streak';
 import { manageSubscription, premiumAvailable, premiumTestMode, usePremium } from '../lib/premium';
 import { remote } from '../lib/remoteConfig';
@@ -276,6 +276,17 @@ function GateSettings() {
   const opensOf = (id: string) => today?.apps[id]?.opens ?? 0;
   const opens = gate.apps.reduce((n, id) => n + opensOf(id), 0);
   const skips = gate.apps.reduce((n, id) => n + (today?.apps[id]?.skips ?? 0), 0);
+  const closed = gate.apps.reduce((n, id) => n + (today?.apps[id]?.closed ?? 0), 0);
+  const scroll = gate.apps.reduce((n, id) => n + (today?.apps[id]?.w3 ?? 0), 0);
+  const answered = gate.apps.reduce((n, id) => {
+    const a = today?.apps[id];
+    return n + (a?.w0 ?? 0) + (a?.w1 ?? 0) + (a?.w2 ?? 0) + (a?.w3 ?? 0);
+  }, 0);
+  const todayMore = [
+    answered > 0 ? t('gate.scrollLine', { count: scroll, total: answered }) : '',
+    closed > 0 ? t('gate.closedLine', { count: closed }) : '',
+  ].filter(Boolean).join(' · ');
+  const off = t('reels.limitOff');
   const toggle = (id: string, on: boolean) =>
     actions.setGate({ apps: on ? [...gate.apps, id] : gate.apps.filter((a) => a !== id) });
 
@@ -318,7 +329,37 @@ function GateSettings() {
           />
         </Row>
       )}
-      {gate.apps.length > 0 && opens > 0 && <Row icon="stats-chart-outline" title={t('gate.todayLine', { opens, skips })} />}
+      {gate.apps.length > 0 && (
+        <ToggleRow
+          leading={<RowIcon icon="help-circle-outline" />}
+          title={t('gate.whyTitle')}
+          sub={t('gate.whySub')}
+          value={gate.why}
+          onChange={(why) => actions.setGate({ why })}
+          style={rowPad}
+        />
+      )}
+      {gate.apps.length > 0 && (
+        <Row icon="repeat-outline" title={t('gate.limitTitle')} note={t('gate.limitNote')}>
+          <Segmented
+            options={OPEN_LIMIT_OPTIONS.map((n) => ({ value: String(n), label: n ? String(n) : off }))}
+            value={String(gate.limit)}
+            onChange={(v) => actions.setGate({ limit: Number(v) })}
+          />
+        </Row>
+      )}
+      {gate.apps.length > 0 && (
+        <Row icon="hourglass-outline" title={t('gate.checkinTitle')} note={t('gate.checkinNote')}>
+          <Segmented
+            options={CHECKIN_OPTIONS.map((n) => ({ value: String(n), label: n ? t('gate.minutes', { count: n }) : off }))}
+            value={String(gate.checkin)}
+            onChange={(v) => actions.setGate({ checkin: Number(v) })}
+          />
+        </Row>
+      )}
+      {gate.apps.length > 0 && opens > 0 && (
+        <Row icon="stats-chart-outline" title={t('gate.todayLine', { opens, skips })} sub={todayMore || undefined} />
+      )}
     </Group>
   );
 }
