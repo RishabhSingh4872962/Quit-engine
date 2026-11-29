@@ -9,8 +9,10 @@ import { useLang } from '../i18n';
 import { actions } from '../lib/actions';
 import { activeBlockUntil, APP_LIMIT_OPTIONS, BlockPrefs, strictLocked, TimeWindow, useBlock } from '../lib/blocking';
 import { useNow } from '../lib/streak';
+import { useKeyForStrict, useKeySecret, useStrictOpenUntil } from '../lib/unlockKey';
 import { radius, useColors } from '../theme';
 import { AppText } from '../components/AppText';
+import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { Group, Row, RowIcon, RowLetter, rowPad } from '../components/Group';
 import { IconButton } from '../components/IconButton';
@@ -37,7 +39,11 @@ export function ReelBlockingScreen() {
   const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
   const apps = HABIT_LIST.find((h) => h.reelApps)?.reelApps ?? [];
 
+  useStrictOpenUntil(); // re-render when the unlock key opens Strict mode
   const locked = strictLocked(prefs, now);
+  const keySecret = useKeySecret();
+  const keyForStrictOn = useKeyForStrict();
+  const keyForStrict = !!keySecret && keyForStrictOn;
   const until = activeBlockUntil(prefs, now);
   const timeLabel = (min: number) =>
     new Date(2000, 0, 1, Math.floor(min / 60), min % 60).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
@@ -105,6 +111,15 @@ export function ReelBlockingScreen() {
             {t('blocking.strictActive', { time: `${dateLabel(until)} ${timeLabel(new Date(until).getHours() * 60 + new Date(until).getMinutes())}` })}
           </AppText>
         </View>
+      )}
+      {locked && keyForStrict && (
+        <Button
+          variant="soft"
+          icon="qr-code-outline"
+          label={t('unlockKey.unlockStrict')}
+          onPress={() => navigation.navigate('ScanKey', { purpose: 'strict' })}
+          style={s.keyButton}
+        />
       )}
 
       {/* While Strict mode holds, nothing here can be loosened. */}
@@ -248,6 +263,7 @@ export function ReelBlockingScreen() {
 const s = StyleSheet.create({
   flex: { flex: 1 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  keyButton: { marginTop: -8, marginBottom: 20 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md, borderWidth: 1, marginBottom: 20 },
   locked: { opacity: 0.5 },
   block: { gap: 12 },

@@ -23,6 +23,8 @@ import { PaywallScreen } from '../screens/Paywall';
 import { ReelCheckScreen } from '../screens/ReelCheck';
 import { ReelCounterSetupScreen } from '../screens/ReelCounterSetup';
 import { ReelBlockingScreen } from '../screens/ReelBlocking';
+import { ScanKeyScreen } from '../screens/ScanKey';
+import { UnlockKeyScreen } from '../screens/UnlockKey';
 import { ReelStatsScreen } from '../screens/ReelStats';
 import { RoomScreen } from '../screens/Room';
 import { RoomProfileScreen } from '../screens/RoomProfile';
@@ -84,6 +86,8 @@ const RootStack = createNativeStackNavigator({
         Paywall: { screen: PaywallScreen, options: { presentation: 'modal', animation: 'slide_from_bottom' } },
         ReelCounterSetup: { screen: ReelCounterSetupScreen, options: { presentation: 'modal', animation: 'slide_from_bottom' } },
         ReelBlocking: { screen: ReelBlockingScreen, options: { presentation: 'modal', animation: 'slide_from_bottom' } },
+        UnlockKey: { screen: UnlockKeyScreen, options: { presentation: 'modal', animation: 'slide_from_bottom' } },
+        ScanKey: { screen: ScanKeyScreen, options: { presentation: 'modal', animation: 'slide_from_bottom' } },
         // "Check that counting works" (Settings → Reel counter)
         ReelCheck: { screen: ReelCheckScreen, options: { presentation: 'modal', animation: 'slide_from_bottom' } },
         // Reels history; also opened by the weekly summary notification: quitengine://reels

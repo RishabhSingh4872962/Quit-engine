@@ -5,6 +5,7 @@ import i18n from '../i18n';
 import { focusEnd, readSession } from './focus';
 import { readPremium } from './premium';
 import { storage } from './storage';
+import { readStrictOpenUntil } from './unlockKey';
 import { reportError } from './telemetry';
 
 /**
@@ -80,8 +81,9 @@ export function activeBlockUntil(prefs: BlockPrefs, now = Date.now()): number | 
   return ends.length ? Math.max(...ends) : null;
 }
 
-/** Strict mode is holding the rules right now. */
-export const strictLocked = (prefs: BlockPrefs, now = Date.now()) => prefs.strict && activeBlockUntil(prefs, now) !== null;
+/** Strict mode is holding the rules right now (unless the unlock key opened it for this reel-free time). */
+export const strictLocked = (prefs: BlockPrefs, now = Date.now()) =>
+  prefs.strict && activeBlockUntil(prefs, now) !== null && readStrictOpenUntil() <= now;
 
 /** Sends the rules to the native service (only with Premium; otherwise blocking is off). */
 export function syncReelBlock() {

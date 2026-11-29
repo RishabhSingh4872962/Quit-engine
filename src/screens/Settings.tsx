@@ -10,6 +10,7 @@ import { HabitId } from '../habits/types';
 import { LANGS, setLanguage, useLang } from '../i18n';
 import { actions } from '../lib/actions';
 import { FAMILY_DNS, openNetworkSettings, setAdultBlock, useAdultBlock } from '../lib/adult';
+import { useKeySecret } from '../lib/unlockKey';
 import {
   canLock,
   LOCK_AFTER_OPTIONS,
@@ -180,6 +181,7 @@ function ReelSettings() {
   const limit = useReelLimit();
   const bubble = useReelBubble();
   const web = useWebReels();
+  const keySecret = useKeySecret();
   const block = useBlock();
   const now = useNow();
   const [pausesOff, setPausesOff] = useState(false);
@@ -269,6 +271,14 @@ function ReelSettings() {
                 ? navigation.navigate('ReelBlocking')
                 : navigation.navigate('ReelCounterSetup')
           }
+        />
+      )}
+      {enabled && (
+        <Row
+          icon="key-outline"
+          title={t('unlockKey.title')}
+          sub={keySecret ? t('unlockKey.rowOn') : t('unlockKey.rowSub')}
+          onPress={() => navigation.navigate('UnlockKey')}
         />
       )}
       {enabled && <Row icon="checkmark-done-outline" title={t('reelCheck.title')} onPress={() => navigation.navigate('ReelCheck')} />}

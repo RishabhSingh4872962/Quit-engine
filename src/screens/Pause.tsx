@@ -12,6 +12,7 @@ import { EARN_CAP, EARN_FOCUS_MINUTES, EARN_FOCUS_REELS, EARN_LEARN_REELS, useEa
 import { useFocusPrefs, useFocusSession } from '../lib/focus';
 import { usePremium } from '../lib/premium';
 import { allowMoreReelsToday, openReelApp, stopPausesToday, useReelLimit } from '../lib/reels';
+import { useKeyForMore, useKeySecret } from '../lib/unlockKey';
 import { readState, useTracked } from '../lib/storage';
 import { useNow } from '../lib/streak';
 import { radius, useColors } from '../theme';
@@ -64,6 +65,10 @@ export function PauseScreen({ route }: Props) {
 
   // popTo: back to the tabs if they're below (navigate would push a second copy); else replace this screen.
   const close = () => (navigation.canGoBack() ? navigation.goBack() : navigation.dispatch(StackActions.popTo('Main')));
+  // With the unlock key on, keeping on scrolling needs a scan of the key (kept somewhere else).
+  const keySecret = useKeySecret();
+  const keyForMore = useKeyForMore();
+  const keyOn = !!keySecret && keyForMore;
   const backToApp = () => {
     if (app) openReelApp(app);
     close();
@@ -138,7 +143,9 @@ export function PauseScreen({ route }: Props) {
         <Button
           variant="ghost"
           label={t('pause.more')}
+          icon={keyOn ? 'qr-code-outline' : undefined}
           onPress={() => {
+            if (keyOn) return navigation.navigate('ScanKey', { purpose: 'more', app });
             allowMoreReelsToday(5, HABIT_LIST.flatMap((h) => h.reelApps?.map((a) => a.id) ?? []));
             backToApp();
           }}
@@ -146,6 +153,7 @@ export function PauseScreen({ route }: Props) {
         {streakRunning && <AppText variant="caption" center style={s.note}>{t('pause.moreNote')}</AppText>}
         <Pressable
           onPress={() => {
+            if (keyOn) return navigation.navigate('ScanKey', { purpose: 'stopPauses', app });
             stopPausesToday();
             actions.checkReelLimit();
             backToApp();

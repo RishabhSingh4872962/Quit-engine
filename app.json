@@ -52,6 +52,10 @@
       ],
       "@react-native-community/datetimepicker",
       [
+        "expo-camera",
+        { "cameraPermission": "Quit Engine uses the camera to scan your unlock key and for optional video in room calls.", "recordAudioAndroid": false }
+      ],
+      [
         "expo-local-authentication",
         { "faceIDPermission": "Quit Engine uses Face ID to keep the app locked on shared phones." }
       ],
