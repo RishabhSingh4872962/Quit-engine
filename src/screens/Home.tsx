@@ -22,6 +22,7 @@ import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { HabitPicker } from '../components/HabitPicker';
 import { IconButton } from '../components/IconButton';
+import { ExamCard, useExamLine } from '../components/ExamCountdown';
 import { MoneyCard } from '../components/MoneyCard';
 import { Orb } from '../components/Orb';
 import { Plant } from '../components/Plant';
@@ -40,6 +41,7 @@ export function HomeScreen() {
   const habit = useActiveHabit();
   const state = useHabitState(habit.id);
   const now = useNow();
+  const hasExam = useExamLine(now) !== null;
   const focused = useIsFocused();
   const buddy = useBuddy();
 
@@ -132,6 +134,12 @@ export function HomeScreen() {
             <PromiseTile habit={habit} now={now} />
             <PlantTile now={now} />
           </View>
+        </Animated.View>
+      )}
+
+      {hasExam && (
+        <Animated.View entering={FadeInDown.delay(280).duration(500)} style={s.card}>
+          <ExamCard now={now} />
         </Animated.View>
       )}
 

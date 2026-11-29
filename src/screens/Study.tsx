@@ -1,22 +1,33 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import { HABITS } from '../habits';
 import { useLang } from '../i18n';
 import { actions } from '../lib/actions';
+import { useBlock } from '../lib/blocking';
+import { clearExam, EXAM_NAME_MAX, examDaysLeft, ExamId, EXAMS, officialDates, saveExam, useExam } from '../lib/exam';
 import { GOAL_OPTIONS, mySubjects, useFocusPrefs, useStudyLog } from '../lib/focus';
 import { formatDuration } from '../lib/format';
 import { lastDays } from '../lib/journal';
-import { useNow } from '../lib/streak';
+import { premiumAvailable, usePremium } from '../lib/premium';
+import { endOfDay, localDay, reelCounterAvailable, useReelCounter } from '../lib/reels';
+import { useTracked } from '../lib/storage';
+import { DAY_MS, useNow } from '../lib/streak';
 import { Subject, SUBJECTS } from '../rooms/data';
 import { fonts, radius, useColors } from '../theme';
 import { AppText } from '../components/AppText';
+import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { examDateLabel, examLabel } from '../components/ExamCountdown';
 import { IconButton } from '../components/IconButton';
-import { ToggleChips } from '../components/Pickers';
+import { ChoiceChips, ToggleChips } from '../components/Pickers';
 import { LIVE } from '../components/RoomCard';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
+import { TextField } from '../components/TextField';
 
 type Range = '7' | '30';
 const CHART_HEIGHT = 120;
@@ -76,6 +87,7 @@ export function StudyScreen() {
         <AppText variant="title" style={s.flex}>{t('study.title')}</AppText>
         <IconButton icon="close" label={t('setup.close')} onPress={navigation.goBack} filled />
       </View>
+      <ExamSetup now={now} goal={goal} />
       <Segmented options={ranges} value={range} onChange={setRange} />
 
       <Card style={s.card}>
@@ -167,6 +179,151 @@ export function StudyScreen() {
   );
 }
 
+/**
+ * Exam countdown: pick the exam and its date (pre-filled when an official date is in Remote Config).
+ * Shows the days left, the study hours that leaves at the daily goal, and exam mode until that day.
+ */
+function ExamSetup({ now, goal }: { now: number; goal: number }) {
+  const { t } = useTranslation();
+  const lang = useLang();
+  const c = useColors();
+  const navigation = useNavigation();
+  const plan = useExam();
+  const block = useBlock();
+  const premium = usePremium();
+  const tracked = useTracked();
+  const { enabled: counterOn } = useReelCounter(1);
+  const [editing, setEditing] = useState(false);
+  const [draftId, setDraftId] = useState<ExamId | undefined>();
+  const [draftName, setDraftName] = useState('');
+  const [draftDate, setDraftDate] = useState<string | undefined>();
+  const [official, setOfficial] = useState(false);
+  const [picking, setPicking] = useState(false);
+
+  const startEditing = () => {
+    setDraftId(plan?.id);
+    setDraftName(plan?.name ?? '');
+    setDraftDate(plan && examDaysLeft(plan.date, now) >= 0 ? plan.date : undefined);
+    setOfficial(false);
+    setEditing(true);
+  };
+  const pickExam = (id: ExamId | undefined) => {
+    setDraftId(id);
+    const date = id ? officialDates(now)[id] : undefined;
+    // An announced date fills in unless the person already picked one themselves.
+    if (date && (!draftDate || official)) {
+      setDraftDate(date);
+      setOfficial(true);
+    }
+  };
+  const canSave = !!draftId && !!draftDate && (draftId !== 'other' || draftName.trim().length > 0);
+  const save = () => {
+    if (!canSave) return;
+    saveExam({ id: draftId, date: draftDate, name: draftName });
+    setEditing(false);
+  };
+
+  const card = [s.card, s.examCard];
+  if (!plan || editing) {
+    return (
+      <Card style={card}>
+        <AppText variant="heading">{t('exam.title')}</AppText>
+        <AppText variant="caption">{t('exam.sub')}</AppText>
+        <AppText variant="label" style={s.examGap}>{t('exam.which')}</AppText>
+        <ChoiceChips options={EXAMS.map((id) => ({ id, label: t(`exam.names.${id}`) }))} value={draftId} onChange={pickExam} />
+        {draftId === 'other' && (
+          <TextField
+            value={draftName}
+            onChangeText={setDraftName}
+            placeholder={t('exam.namePlaceholder')}
+            accessibilityLabel={t('exam.namePlaceholder')}
+            maxLength={EXAM_NAME_MAX}
+          />
+        )}
+        <Button
+          variant="soft"
+          icon="calendar-outline"
+          label={draftDate ? t('exam.date', { date: examDateLabel(draftDate, lang) }) : t('exam.pickDate')}
+          onPress={() => setPicking(true)}
+        />
+        {official && draftDate && <AppText variant="caption">{t('exam.official')}</AppText>}
+        <Button label={t('exam.save')} onPress={save} disabled={!canSave} />
+        {plan && <Button variant="ghost" label={t('common.cancel')} onPress={() => setEditing(false)} />}
+        {picking && (
+          <DateTimePicker
+            value={draftDate ? new Date(`${draftDate}T12:00:00`) : new Date(now + 30 * DAY_MS)}
+            mode="date"
+            minimumDate={new Date(now)}
+            onValueChange={(_, date) => {
+              setPicking(false);
+              setDraftDate(localDay(date.getTime()));
+              setOfficial(false);
+            }}
+            onDismiss={() => setPicking(false)}
+          />
+        )}
+      </Card>
+    );
+  }
+
+  const left = examDaysLeft(plan.date, now);
+  const exam = examLabel(plan, t);
+  const dateText = examDateLabel(plan.date, lang);
+  const examEnd = endOfDay(plan.date);
+  // Exam mode reuses reel blocking: Premium, the reel counter, and a habit with reel apps.
+  const canBlock = left >= 0 && reelCounterAvailable && (premium || premiumAvailable) && tracked.some((id) => HABITS[id].reelApps);
+  const blocked = block.examUntil >= examEnd;
+  const blockUntilExam = () => {
+    if (!premium) return navigation.navigate('Paywall');
+    if (!counterOn) return navigation.navigate('ReelCounterSetup');
+    Alert.alert(t('exam.blockConfirm', { date: dateText }), t('exam.blockConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('exam.blockYes'), onPress: () => actions.setReelBlock({ examUntil: examEnd }) },
+    ]);
+  };
+
+  return (
+    <Card style={card}>
+      <AppText variant="label">{t('exam.title')}</AppText>
+      {left < 0 ? (
+        <AppText>{t('exam.passed', { exam, date: dateText })}</AppText>
+      ) : left === 0 ? (
+        <AppText style={s.examToday} color={c.accentText}>{t('exam.today', { exam })}</AppText>
+      ) : (
+        <View>
+          <AppText style={s.big} color={c.accentText}>
+            {left}
+            <AppText style={s.examUnit} color={c.textMuted}>{` ${t('exam.daysBig', { count: left })}`}</AppText>
+          </AppText>
+          <AppText variant="muted">{t('exam.toExam', { exam, date: dateText })}</AppText>
+        </View>
+      )}
+      {left > 0 && (
+        <AppText variant="caption">
+          {goal > 0
+            ? t('exam.hoursLeft', { count: Math.round((goal * left) / 60), goal: formatDuration(goal * 60_000, t) })
+            : t('exam.setGoal')}
+        </AppText>
+      )}
+      {canBlock && (blocked ? (
+        <View style={s.examBlocked}>
+          <Ionicons name="checkmark-circle" size={18} color={LIVE} />
+          <AppText variant="caption" style={s.flex}>{t('exam.blockOn')}</AppText>
+        </View>
+      ) : (
+        <>
+          <Button variant="soft" icon="ban-outline" label={t('exam.blockTitle')} onPress={blockUntilExam} />
+          <AppText variant="caption">{t('exam.blockSub', { date: dateText })}</AppText>
+        </>
+      ))}
+      <View style={s.examButtons}>
+        <Button variant="soft" label={t('exam.change')} onPress={startEditing} style={s.flex} />
+        <Button variant="ghost" label={t('exam.remove')} onPress={clearExam} style={s.flex} />
+      </View>
+    </Card>
+  );
+}
+
 const s = StyleSheet.create({
   flex: { flex: 1 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
@@ -183,4 +340,10 @@ const s = StyleSheet.create({
   subjectName: { fontWeight: '600' },
   track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: 8, borderRadius: radius.pill },
+  examCard: { marginTop: 0, marginBottom: 14 },
+  examGap: { marginTop: 4 },
+  examToday: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 28 },
+  examUnit: { fontFamily: fonts.regular, fontSize: 16 },
+  examBlocked: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  examButtons: { flexDirection: 'row', gap: 10 },
 });

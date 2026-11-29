@@ -39,6 +39,7 @@ import { fonts, radius, useColors } from '../theme';
 import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { useExamLine } from '../components/ExamCountdown';
 import { FlipToFocus } from '../components/FlipToFocus';
 import { LIVE } from '../components/RoomCard';
 import { Screen } from '../components/Screen';
@@ -62,6 +63,7 @@ export function FocusScreen() {
   // Session options stay folded: the timer and Start come first; a one-line summary shows what's set.
   const [optionsOpen, setOptionsOpen] = useState(false);
   const now = useNow(session ? 1000 : 60_000);
+  const examLine = useExamLine(now);
   const totals = useFocusTotals(now);
   // The session that just ended took today's total past the daily goal.
   const goalJustMet = !!done && prefs.goal > 0 && totals.today >= prefs.goal && totals.today - done.minutes < prefs.goal;
@@ -372,6 +374,7 @@ export function FocusScreen() {
         onPress={() => navigation.navigate('Study')}
         accessibilityRole="button"
         accessibilityLabel={[
+          examLine ?? '',
           `${t('focus.today')}: ${formatDuration(totals.today * 60_000, t)}`,
           `${t('focus.week')}: ${formatDuration(totals.week * 60_000, t)}`,
           prefs.goal > 0
@@ -384,6 +387,12 @@ export function FocusScreen() {
         style={({ pressed }) => pressed && s.pressed}
       >
         <Card style={s.totalsCard}>
+          {examLine && (
+            <View style={s.examLine}>
+              <Ionicons name="calendar-outline" size={15} color={c.accentText} />
+              <AppText variant="caption" color={c.accentText} style={s.tagText}>{examLine}</AppText>
+            </View>
+          )}
           <View style={s.totals}>
             <View style={s.stat}>
               <AppText variant="label">{t('focus.today')}</AppText>
@@ -534,6 +543,7 @@ const s = StyleSheet.create({
   tagRow: { gap: 8, paddingRight: 8 },
   tagChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
   tagText: { fontWeight: '600' },
+  examLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   earned: { fontWeight: '600' },
   clock: { fontFamily: fonts.bold, fontSize: 44, lineHeight: 54, includeFontPadding: false },
   totalsCard: { marginTop: 14, gap: 12 },

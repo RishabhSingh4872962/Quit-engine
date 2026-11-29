@@ -20,6 +20,7 @@ import { AppText } from '../components/AppText';
 import { BreathingCircle } from '../components/BreathingCircle';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { useExamLine } from '../components/ExamCountdown';
 import { Screen } from '../components/Screen';
 
 type Props = StaticScreenProps<{ app?: string } | undefined>;
@@ -51,6 +52,8 @@ export function PauseScreen({ route }: Props) {
   const myAsk = useMyAsk();
   const answer = useAskAnswer();
   const buddyName = buddy.kind === 'paired' ? buddy.status?.name : undefined;
+  const examLine = useExamLine(now);
+  const c = useColors();
 
   useEffect(() => {
     const timer = setTimeout(() => setPhase((p) => (p + 1) % PHASES.length), PHASES[phase].secs * 1000);
@@ -88,6 +91,7 @@ export function PauseScreen({ route }: Props) {
       <Animated.View entering={FadeIn.duration(500)} style={s.top}>
         <AppText variant="title" center>{t('pause.title', { count: limit + earned })}</AppText>
         <AppText variant="muted" center>{t('pause.sub')}</AppText>
+        {examLine && <AppText center color={c.accentText} style={s.exam}>{examLine}</AppText>}
       </Animated.View>
 
       <View style={s.circle}>
@@ -193,6 +197,7 @@ function EarnOption({ icon, title, reward, note, onPress, disabled }: {
 const s = StyleSheet.create({
   screen: { flexGrow: 1, justifyContent: 'space-between', gap: 20 },
   top: { gap: 8, marginTop: 16 },
+  exam: { fontWeight: '600', marginTop: 4 },
   circle: { alignItems: 'center' },
   phase: { marginTop: 12 },
   earn: { gap: 8 },

@@ -13,6 +13,7 @@ const DEFAULTS = {
   media_catalog: '', // JSON array of extra sounds, music, guided audio and videos (see src/media/catalog.ts)
   learn_decks: '', // JSON array of extra question decks for "Learn instead" (see src/learn/decks.ts)
   adult_domains: '', // JSON array of extra adult site domains to block in browsers (see src/lib/adult.ts)
+  exam_dates: '', // JSON object of officially announced exam dates, e.g. {"neet": "2027-05-02"} (see src/lib/exam.ts)
 };
 
 export function initRemoteConfig() {
@@ -34,6 +35,7 @@ export const remote = {
   mediaCatalog: () => getValue(getRemoteConfig(), 'media_catalog').asString(),
   learnDecks: () => getValue(getRemoteConfig(), 'learn_decks').asString(),
   adultDomains: () => getValue(getRemoteConfig(), 'adult_domains').asString(),
+  examDates: () => getValue(getRemoteConfig(), 'exam_dates').asString(),
   paywallAfterOnboarding: () => getValue(getRemoteConfig(), 'paywall_after_onboarding').asBoolean(),
   breathingRounds: () => clamp(getValue(getRemoteConfig(), 'breathing_rounds').asNumber() || 4, 1, 10),
 };
