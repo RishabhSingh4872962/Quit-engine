@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { useMMKVString } from 'react-native-mmkv';
 import ReelGuard from '../../modules/reel-guard';
 import i18n from '../i18n';
-import { focusEnd, readSession } from './focus';
+import { focusEnd, readFocusPrefs, readSession, readTodayMinutes } from './focus';
+import { localDay } from './reels';
 import { readPremium } from './premium';
 import { storage } from './storage';
 import { readStrictOpenUntil } from './unlockKey';
@@ -29,6 +30,7 @@ export interface BlockPrefs {
   studyMode: 'off' | 'study' | 'always'; // YouTube study mode: during Study time, or always
   studyChannels: string[]; // allowed YouTube channels (names or @handles)
   studyConsentAt: number; // when the user agreed to channel names being read (0 = not yet)
+  studyFirst: boolean; // reels blocked each day until the daily study goal is met
 }
 
 export const DEFAULT_BLOCK: BlockPrefs = {
@@ -38,6 +40,7 @@ export const DEFAULT_BLOCK: BlockPrefs = {
   study: { on: false, start: 9 * 60, end: 13 * 60 },
   examUntil: 0,
   strict: false,
+  studyFirst: false,
   studyMode: 'off',
   studyChannels: [],
   studyConsentAt: 0,
@@ -104,12 +107,26 @@ export function syncReelBlock() {
     // A focus session with "pause reels" blocks all reels until it ends, like exam mode.
     const focus = readSession();
     const until = Math.max(p.examUntil, focus?.blockReels ? focusEnd(focus) : 0);
+    // Study first: blocked each day until the study goal is met; the service compares the date itself.
+    const { goal } = readFocusPrefs();
+    const studyFirst = p.studyFirst && goal > 0;
+    const studyMetDay = studyFirst && readTodayMinutes() >= goal ? localDay(Date.now()) : '';
     // Study time still blocks reels everywhere; study mode adds the channel check on YouTube videos.
     const anything = p.apps.length || Object.values(p.appLimits).some((n) => n > 0) || windows.length
-      || until > Date.now() || study;
+      || until > Date.now() || study || studyFirst;
     ReelGuard?.setBlock(
       readPremium() && anything
-        ? JSON.stringify({ apps: p.apps, appLimits: p.appLimits, windows, until, text: i18n.t('blocking.note'), study })
+        ? JSON.stringify({
+            apps: p.apps,
+            appLimits: p.appLimits,
+            windows,
+            until,
+            text: i18n.t('blocking.note'),
+            study,
+            studyFirst,
+            studyMetDay,
+            studyFirstText: i18n.t('blocking.studyFirstNote'),
+          })
         : null,
     );
   } catch (e) {

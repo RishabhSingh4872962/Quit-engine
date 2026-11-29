@@ -332,6 +332,7 @@ export const actions = {
 
   setFocusPrefs(patch: Partial<FocusPrefs>) {
     writeFocusPrefs(patch);
+    if ('goal' in patch) syncReelBlock(); // "study first" depends on the daily goal
   },
 };
 

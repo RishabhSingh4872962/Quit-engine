@@ -21,6 +21,9 @@ data class BlockConfig(
   val until: Long,
   val text: String, // note shown when reels are blocked, in the app's language
   val study: StudyConfig?,
+  val studyFirst: Boolean = false, // reels blocked each day until the study goal is met
+  val studyMetDay: String = "", // yyyy-MM-dd of the day the goal was met (the app sets it)
+  val studyFirstText: String = "",
 )
 
 /**
@@ -191,6 +194,7 @@ object ReelStore {
 
   private fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
   private fun day(time: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(time))
+  fun today(): String = day(System.currentTimeMillis())
 
   fun rules(ctx: Context): List<ReelRule> {
     val defaults = parseRules(DEFAULT_RULES).orEmpty()
@@ -288,6 +292,9 @@ object ReelStore {
             prefixes = s.optJSONArray("prefixes")?.strings() ?: STUDY_PREFIXES,
           )
         }?.takeIf { it.channels.isNotEmpty() },
+        studyFirst = o.optBoolean("studyFirst", false),
+        studyMetDay = o.optString("studyMetDay", ""),
+        studyFirstText = o.optString("studyFirstText", ""),
       )
     }
   } catch (e: Exception) {

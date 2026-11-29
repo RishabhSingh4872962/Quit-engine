@@ -18,7 +18,7 @@ features described to the user, with a prominent in-app disclosure, affirmative 
 > 1. Count reels/Shorts watched and time spent in the reels player per day, shown to the user in the app.
 > 2. Show short on-screen notes at 50% and 80% of the daily limit the user set, and an optional counter bubble.
 > 3. When the user's own daily limit is reached, or a block the user set is active (Premium: block reels in an app,
->    reel-free hours, exam mode, per-app limits), press Back to leave the reels player, close the reels
+>    reel-free hours, exam mode, per-app limits, "study first" until the user's daily study goal is met), press Back to leave the reels player, close the reels
 >    picture-in-picture window, and open the app's pause screen. Messages, feed and search keep working.
 > 4. Optional YouTube study mode: read the channel name of the opened video (from the "Subscribe to …" label) to
 >    compare it with the user's list of allowed channels, and pause and leave videos from other channels.

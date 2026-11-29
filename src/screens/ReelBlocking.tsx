@@ -9,6 +9,8 @@ import { useLang } from '../i18n';
 import { actions } from '../lib/actions';
 import { activeBlockUntil, APP_LIMIT_OPTIONS, BlockPrefs, strictLocked, TimeWindow, useBlock } from '../lib/blocking';
 import { useNow } from '../lib/streak';
+import { formatDuration } from '../lib/format';
+import { useFocusPrefs, useFocusTotals } from '../lib/focus';
 import { useKeyForStrict, useKeySecret, useStrictOpenUntil } from '../lib/unlockKey';
 import { radius, useColors } from '../theme';
 import { AppText } from '../components/AppText';
@@ -41,6 +43,8 @@ export function ReelBlockingScreen() {
 
   useStrictOpenUntil(); // re-render when the unlock key opens Strict mode
   const locked = strictLocked(prefs, now);
+  const { goal } = useFocusPrefs();
+  const focusToday = useFocusTotals(now).today;
   const keySecret = useKeySecret();
   const keyForStrictOn = useKeyForStrict();
   const keyForStrict = !!keySecret && keyForStrictOn;
@@ -143,6 +147,23 @@ export function ReelBlockingScreen() {
         <Group label={t('blocking.windowsTitle')}>
           {windowRow('bedtime')}
           {windowRow('study')}
+          {goal > 0 ? (
+            <ToggleRow
+              leading={<RowIcon icon="library-outline" />}
+              title={t('blocking.studyFirstTitle')}
+              sub={t('blocking.studyFirstSub', { goal: formatDuration(goal * 60_000, t), done: formatDuration(focusToday * 60_000, t) })}
+              value={prefs.studyFirst}
+              onChange={(studyFirst) => actions.setReelBlock({ studyFirst })}
+              style={rowPad}
+            />
+          ) : (
+            <Row
+              icon="library-outline"
+              title={t('blocking.studyFirstTitle')}
+              sub={t('blocking.studyFirstNoGoal')}
+              onPress={() => navigation.navigate('Study')}
+            />
+          )}
         </Group>
 
         <Group label={t('blocking.studyTitle')} note={t('blocking.studySub')}>

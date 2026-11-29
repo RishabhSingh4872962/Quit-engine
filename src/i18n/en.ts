@@ -302,6 +302,10 @@ export const en = {
     settingsManage: 'Open Accessibility settings',
   },
   blocking: {
+    studyFirstTitle: 'Study first',
+    studyFirstSub: 'Reels stay blocked each day until today\'s study goal ({{goal}}) is done. Today: {{done}}.',
+    studyFirstNoGoal: 'Set a daily study goal first.',
+    studyFirstNote: 'Reels open after today\'s study goal. A focus session gets you there.',
     note: 'Reels are blocked right now. The rest of the app still works.', // shown over Instagram/YouTube
     title: 'Reel blocking',
     pitch: 'Block reels at bedtime, while studying or until exams end. Part of Premium.',
