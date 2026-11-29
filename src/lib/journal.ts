@@ -11,6 +11,7 @@ import { DAY_MS } from './streak';
  * and nothing from it goes to analytics (triggers, moods and notes would reveal the habit).
  * - Urge diary: when an urge came, what set it off, how strong it was (after the urge exercise).
  * - Days: the daily promise and the evening check-in (mood, promise kept, a private note).
+ * - If-then plans: "when <trigger>, I'll <action>", shown at the urge moment.
  */
 
 export interface UrgeEntry {
@@ -27,6 +28,15 @@ export interface DayEntry {
   checkedAt?: number; // evening check-in (epoch ms)
 }
 
+/** An if-then plan: when this trigger comes, do this instead. One per trigger, at most PLAN_MAX. */
+export interface Plan {
+  id: string;
+  trigger: string; // a trigger id (shared or the habit's own)
+  action: string;
+}
+export const PLAN_MAX = 3;
+export const PLAN_ACTION_MAX = 80;
+
 export const SHARED_TRIGGERS = ['bored', 'stressed', 'lonely', 'tired', 'anxious'] as const;
 export const MOODS = ['😣', '🙁', '😐', '🙂', '😄'] as const; // mood 1–5
 export const MOOD_NAMES = ['rough', 'low', 'okay', 'good', 'great'] as const; // i18n keys, same order
@@ -41,6 +51,39 @@ const MAX_URGES = 500;
 
 const urgesKey = (id: HabitId) => `journal.urges.${id}`;
 const daysKey = (id: HabitId) => `journal.days.${id}`;
+const plansKey = (id: HabitId) => `journal.plans.${id}`;
+
+const parsePlans = (raw: string | undefined): Plan[] => {
+  try {
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v)
+      ? v
+          .filter((p): p is Plan => typeof p?.id === 'string' && typeof p?.trigger === 'string' && typeof p?.action === 'string')
+          .slice(0, PLAN_MAX)
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+export const readPlans = (id: HabitId) => parsePlans(storage.getString(plansKey(id)));
+
+export function usePlans(id: HabitId): Plan[] {
+  const [raw] = useMMKVString(plansKey(id), storage);
+  return useMemo(() => parsePlans(raw), [raw]);
+}
+
+/** Saves a plan (a new one for the same trigger replaces the old one; the oldest goes past PLAN_MAX). */
+export function savePlan(id: HabitId, trigger: string, action: string) {
+  const text = action.trim().slice(0, PLAN_ACTION_MAX);
+  if (!text) return;
+  const list = [...readPlans(id).filter((p) => p.trigger !== trigger), { id: String(Date.now()), trigger, action: text }];
+  storage.set(plansKey(id), JSON.stringify(list.slice(-PLAN_MAX)));
+}
+
+export function deletePlan(id: HabitId, planId: string) {
+  storage.set(plansKey(id), JSON.stringify(readPlans(id).filter((p) => p.id !== planId)));
+}
 
 const parseUrges = (raw: string | undefined): UrgeEntry[] => {
   try {
@@ -83,6 +126,7 @@ export function writeDay(id: HabitId, day: string, patch: Partial<DayEntry>) {
 export function clearJournal(id: HabitId) {
   storage.remove(urgesKey(id));
   storage.remove(daysKey(id));
+  storage.remove(plansKey(id));
 }
 
 export function useUrges(id: HabitId): UrgeEntry[] {

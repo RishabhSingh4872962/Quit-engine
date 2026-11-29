@@ -9,7 +9,7 @@ import { HABITS } from '../habits';
 import { HabitId } from '../habits/types';
 import { useLang } from '../i18n';
 import { actions } from '../lib/actions';
-import { triggerOptions } from '../lib/journal';
+import { triggerOptions, usePlans } from '../lib/journal';
 import { remote } from '../lib/remoteConfig';
 import { radius, useColors } from '../theme';
 import { AppText } from '../components/AppText';
@@ -41,6 +41,11 @@ export function UrgeScreen({ route }: Props) {
   const [left, setLeft] = useState<number>(PHASES[0].secs);
   const [round, setRound] = useState(0);
   const finished = round >= ROUNDS;
+  // If-then plans made calmly in the journal: shown now, when they count.
+  const plans = usePlans(habit.id);
+  const options = triggerOptions(habit, lang, t);
+  const triggerLabel = (id: string) => options.find((o) => o.id === id)?.label ?? id;
+  const planForTrigger = trigger ? plans.find((p) => p.trigger === trigger) : undefined;
 
   useEffect(() => {
     if (finished) return;
@@ -100,7 +105,10 @@ export function UrgeScreen({ route }: Props) {
                 <AppText variant="caption">{t('journal.privateShort')}</AppText>
               </View>
             </View>
-            <ChoiceChips options={triggerOptions(habit, lang, t)} value={trigger} onChange={setTrigger} />
+            <ChoiceChips options={options} value={trigger} onChange={setTrigger} />
+            {planForTrigger && (
+              <AppText variant="caption" color={c.accentText}>{t('urge.planForThis', { action: planForTrigger.action })}</AppText>
+            )}
             <AppText variant="label" style={s.diaryGap}>{t('journal.howStrong')}</AppText>
             <ScalePicker
               labels={['1', '2', '3', '4', '5']}
@@ -123,6 +131,17 @@ export function UrgeScreen({ route }: Props) {
             <AppText variant="title" center color={c.accentText}>{t(current.label)}</AppText>
           </Animated.View>
           <AppText variant="muted" center>{t('urge.hint')}</AppText>
+          {plans.length > 0 && (
+            <View style={[s.plans, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <AppText variant="label">{t('urge.yourPlan')}</AppText>
+              {plans.slice(0, 2).map((p) => (
+                <AppText key={p.id} center>
+                  <AppText color={c.accentText} style={s.planWhen}>{`${triggerLabel(p.trigger)} → `}</AppText>
+                  {p.action}
+                </AppText>
+              ))}
+            </View>
+          )}
         </View>
       )}
 
@@ -160,4 +179,6 @@ const s = StyleSheet.create({
   buttons: { gap: 10, paddingTop: 8 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 10, paddingBottom: 12 },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  plans: { alignSelf: 'stretch', alignItems: 'center', gap: 4, marginTop: 24, padding: 14, borderRadius: radius.lg, borderWidth: 1 },
+  planWhen: { fontWeight: '600' },
 });

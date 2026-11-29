@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StaticScreenProps, useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { HABITS } from '../habits';
-import { HabitId } from '../habits/types';
+import { HabitConfig, HabitId } from '../habits/types';
 import { useLang } from '../i18n';
 import { actions } from '../lib/actions';
 import { mix } from '../lib/color';
 import {
   checkInDay,
   DAY_PARTS,
+  deletePlan,
+  PLAN_ACTION_MAX,
+  PLAN_MAX,
+  savePlan,
+  usePlans,
   DayEntry,
   journalInsights,
   lastDays,
@@ -26,6 +32,8 @@ import { fonts, radius, useColors } from '../theme';
 import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { ChoiceChips } from '../components/Pickers';
+import { TextField } from '../components/TextField';
 import { IconButton } from '../components/IconButton';
 import { Screen } from '../components/Screen';
 import { Segmented } from '../components/Segmented';
@@ -107,6 +115,8 @@ export function JournalScreen({ route }: Props) {
           style={s.checkIn}
         />
       )}
+
+      <PlansCard habit={habit} labels={labels} topTrigger={x.triggers[0]?.id} />
 
       <Card style={s.card}>
         <AppText variant="label">{t('journal.urgesTitle')}</AppText>
@@ -198,6 +208,100 @@ export function JournalScreen({ route }: Props) {
   );
 }
 
+const IDEAS = ['idea1', 'idea2', 'idea3', 'idea4', 'idea5'] as const;
+
+/**
+ * If-then plans: "when bored → walk for 5 minutes". Decided calmly now, shown on the urge screen
+ * when it counts. Suggests a plan for the most common trigger lately. Only on this phone.
+ */
+function PlansCard({ habit, labels, topTrigger }: { habit: HabitConfig; labels: Map<string, string>; topTrigger?: string }) {
+  const { t } = useTranslation();
+  const lang = useLang();
+  const c = useColors();
+  const plans = usePlans(habit.id);
+  const [editing, setEditing] = useState(false);
+  const [trigger, setTrigger] = useState<string>();
+  const [action, setAction] = useState('');
+  const suggest = topTrigger && !plans.some((p) => p.trigger === topTrigger) && plans.length < PLAN_MAX ? topTrigger : undefined;
+
+  const open = (preset?: string) => {
+    setTrigger(preset);
+    setAction('');
+    setEditing(true);
+  };
+  const save = () => {
+    if (!trigger || !action.trim()) return;
+    savePlan(habit.id, trigger, action);
+    setEditing(false);
+  };
+
+  return (
+    <Card style={s.card}>
+      <AppText variant="label">{t('journal.plansTitle')}</AppText>
+      <AppText variant="muted">{t('journal.plansSub')}</AppText>
+      {plans.map((p) => (
+        <View key={p.id} style={[s.plan, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}>
+          <View style={s.flex}>
+            <AppText style={s.planWhen} color={c.accentText}>{labels.get(p.trigger) ?? t('journal.otherTrigger')}</AppText>
+            <AppText>{p.action}</AppText>
+          </View>
+          <Pressable
+            onPress={() => deletePlan(habit.id, p.id)}
+            hitSlop={15}
+            accessibilityRole="button"
+            accessibilityLabel={t('journal.deletePlan')}
+          >
+            <Ionicons name="close" size={18} color={c.textMuted} />
+          </Pressable>
+        </View>
+      ))}
+
+      {editing ? (
+        <View style={s.planForm}>
+          <AppText variant="caption">{t('journal.planWhen')}</AppText>
+          <ChoiceChips options={triggerOptions(habit, lang, t)} value={trigger} onChange={setTrigger} />
+          <AppText variant="caption" style={s.planGap}>{t('journal.planThen')}</AppText>
+          <TextField
+            value={action}
+            onChangeText={(v) => setAction(v.slice(0, PLAN_ACTION_MAX))}
+            placeholder={t('journal.planPlaceholder')}
+            maxLength={PLAN_ACTION_MAX}
+            accessibilityLabel={t('journal.planThen')}
+          />
+          <View style={s.ideas}>
+            {IDEAS.map((k) => (
+              <Pressable
+                key={k}
+                onPress={() => setAction(t(`journal.planIdeas.${k}`))}
+                style={[s.idea, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}
+                accessibilityRole="button"
+              >
+                <AppText variant="caption" color={c.text}>{t(`journal.planIdeas.${k}`)}</AppText>
+              </Pressable>
+            ))}
+          </View>
+          <Button label={t('journal.savePlan')} onPress={save} disabled={!trigger || !action.trim()} />
+          <Button variant="ghost" label={t('common.cancel')} onPress={() => setEditing(false)} />
+        </View>
+      ) : (
+        <>
+          {suggest && (
+            <AppText variant="caption">{t('journal.planSuggest', { trigger: labels.get(suggest) ?? t('journal.otherTrigger') })}</AppText>
+          )}
+          {plans.length < PLAN_MAX && (
+            <Button
+              variant="soft"
+              icon="add"
+              label={suggest ? t('journal.makePlan') : t('journal.addPlan')}
+              onPress={() => open(suggest)}
+            />
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
 function DayRow({ day, entry, urges, locale, first }: {
   day: string; entry?: DayEntry; urges: number; locale: string; first: boolean;
 }) {
@@ -252,4 +356,10 @@ const s = StyleSheet.create({
   dayMood: { fontSize: 20, lineHeight: 28 },
   note: { marginTop: 2 },
   private: { marginTop: 18, marginBottom: 4 },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, borderWidth: 1 },
+  planWhen: { fontWeight: '600' },
+  planForm: { gap: 8, marginTop: 4 },
+  planGap: { marginTop: 6 },
+  ideas: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  idea: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1 },
 });
