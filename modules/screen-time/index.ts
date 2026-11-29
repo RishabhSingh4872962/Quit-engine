@@ -10,6 +10,8 @@ interface ScreenTimeModule {
    * (epoch ms, ascending). Packages with no use are left out.
    */
   getForegroundTime(packages: string[], boundaries: number[]): Promise<Record<string, number>[]>;
+  /** Data sent + received per package per period, in bytes, on mobile networks and on Wi-Fi (whole apps). */
+  getDataUsage(packages: string[], boundaries: number[]): Promise<Record<string, { mobile: number; wifi: number }>[]>;
 }
 
 /** Android only; null on iOS and web, where the native module doesn't exist. */

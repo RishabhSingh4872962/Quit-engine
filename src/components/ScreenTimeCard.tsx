@@ -7,17 +7,25 @@ import { useLang } from '../i18n';
 import { actions } from '../lib/actions';
 import { formatDuration } from '../lib/format';
 import { usePremium } from '../lib/premium';
-import { DayUsage, openUsageAccessSettings, useScreenTime } from '../lib/screenTime';
+import { DATA_RATE_OPTIONS, DayUsage, openUsageAccessSettings, setDataRate, useDataRate, useScreenTime } from '../lib/screenTime';
 import { useScreenTimeOff } from '../lib/storage';
 import { fonts, radius, useColors } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
+import { Segmented } from './Segmented';
 import { ToggleRow } from './ToggleRow';
 
 type App = { id: string; name: string };
 
 const HOUR = 3_600_000;
+const GB = 1024 ** 3;
+
+/** "1.8 GB" or "650 MB" (Indian number format). */
+function formatBytes(bytes: number, locale: string) {
+  if (bytes >= GB) return `${(bytes / GB).toLocaleString(locale, { maximumFractionDigits: 1 })} GB`;
+  return `${Math.round(bytes / 1024 ** 2).toLocaleString(locale)} MB`;
+}
 
 /** Today's time in the habit's apps, last week's average and a 7-day chart (Android, Premium). */
 export function ScreenTimeCard({ apps }: { apps: App[] }) {
@@ -67,6 +75,7 @@ function ScreenTimeDetails({ apps }: { apps: App[] }) {
   const lang = useLang();
   const c = useColors();
   const off = useScreenTimeOff();
+  const rate = useDataRate();
   const { access, usage } = useScreenTime(apps.map((a) => a.id));
   const [showApps, setShowApps] = useState(false);
   const header = <Header />;
@@ -94,6 +103,10 @@ function ScreenTimeDetails({ apps }: { apps: App[] }) {
   const appWeek = (id: string) => week.reduce((sum, d) => sum + (d.byApp[id] ?? 0), 0);
   const listed = apps.filter((a) => off.includes(a.id) || usage.some((d) => (d.byApp[a.id] ?? 0) > 0));
   const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const weekData = (kind: 'mobile' | 'wifi') =>
+    week.reduce((sum, d) => sum + apps.reduce((n, a) => (off.includes(a.id) ? n : n + (d.data?.[a.id]?.[kind] ?? 0)), 0), 0);
+  const mobile = weekData('mobile');
+  const wifi = weekData('wifi');
 
   return (
     <Card style={s.card}>
@@ -133,10 +146,32 @@ function ScreenTimeDetails({ apps }: { apps: App[] }) {
         })}
       </View>
 
+      {/* What it costs: the apps' own mobile data this week (whole apps, not only reels). */}
+      <View style={s.data}>
+        <AppText variant="label">{t('screenTime.dataTitle')}</AppText>
+        <AppText style={s.dataValue}>{formatBytes(mobile, locale)}</AppText>
+        <AppText variant="caption">
+          {mobile === 0 && wifi > 0
+            ? t('screenTime.dataWifi', { size: formatBytes(wifi, locale) })
+            : rate > 0
+              ? (mobile / GB) * rate < 1
+                ? t('screenTime.dataCostTiny', { rate })
+                : t('screenTime.dataCost', { amount: Math.round((mobile / GB) * rate).toLocaleString(locale), rate })
+              : t('screenTime.dataNote')}
+        </AppText>
+        <AppText variant="caption" style={s.rateLabel}>{t('screenTime.dataRate')}</AppText>
+        <Segmented
+          options={DATA_RATE_OPTIONS.map((n) => ({ value: String(n), label: n ? `₹${n}` : t('reels.limitOff') }))}
+          value={String(rate)}
+          onChange={(v) => setDataRate(Number(v))}
+        />
+      </View>
+
       <Pressable
         onPress={() => setShowApps((v) => !v)}
         style={s.appsToggle}
         accessibilityRole="button"
+        accessibilityLabel={t('screenTime.apps')}
         accessibilityState={{ expanded: showApps }}
       >
         <AppText style={s.appsTitle}>{t('screenTime.apps')}</AppText>
@@ -171,6 +206,9 @@ const s = StyleSheet.create({
   column: { flex: 1, alignItems: 'center', gap: 6 },
   track: { width: '100%', height: 80, borderRadius: radius.sm, justifyContent: 'flex-end', overflow: 'hidden' },
   bar: { width: '100%', borderRadius: radius.sm },
+  data: { gap: 4 },
+  dataValue: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32, includeFontPadding: false },
+  rateLabel: { marginTop: 8 },
   appsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   appsTitle: { fontSize: 16, fontWeight: '600' },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 6 },

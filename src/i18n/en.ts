@@ -243,6 +243,12 @@ export const en = {
     apps: 'Apps counted',
     lastWeek: '{{time}} in the last 7 days',
     noUsage: 'None of these apps were used in the last week.',
+    dataTitle: 'Mobile data, last 7 days',
+    dataCost: 'About ₹{{amount}} at ₹{{rate}} per GB. Whole apps, not only their reels.',
+    dataCostTiny: 'Less than ₹1 at ₹{{rate}} per GB. Whole apps, not only their reels.',
+    dataNote: 'Whole apps, not only their reels. Pick what you pay per GB to see it in ₹.',
+    dataWifi: 'All on Wi-Fi this week ({{size}}).',
+    dataRate: 'What you pay per GB',
   },
   reels: {
     title: 'Reels today',

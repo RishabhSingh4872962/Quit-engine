@@ -2,12 +2,15 @@ package expo.modules.screentime
 
 import android.Manifest
 import android.app.AppOpsManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Process
@@ -48,6 +51,11 @@ class ScreenTimeModule : Module() {
     // For each period [boundaries[i], boundaries[i + 1]), foreground milliseconds per package.
     AsyncFunction("getForegroundTime") { packages: List<String>, boundaries: List<Double> ->
       foregroundTime(packages.toHashSet(), boundaries.map { it.toLong() })
+    }
+
+    // For each period, bytes sent + received per package: { mobile, wifi } (Android's own data counters).
+    AsyncFunction("getDataUsage") { packages: List<String>, boundaries: List<Double> ->
+      dataUsage(packages, boundaries.map { it.toLong() })
     }
   }
 
@@ -119,6 +127,52 @@ class ScreenTimeModule : Module() {
     // Still open at the end of the range.
     for ((key, startedAt) in open) add(key.substringBefore('/'), startedAt, to)
     return result
+  }
+
+  /**
+   * Mobile and Wi-Fi data per package per period, from Android's network stats (Usage access lets
+   * us read other apps' counters). Whole apps, not only their reels. Android keeps these in ~2-hour
+   * buckets, so period edges are approximate.
+   */
+  private fun dataUsage(packages: List<String>, bounds: List<Long>): List<Map<String, Map<String, Double>>> {
+    if (bounds.size < 2) return emptyList()
+    val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+    val uids = packages.mapNotNull { pkg ->
+      try {
+        pkg to context.packageManager.getApplicationInfo(pkg, 0).uid
+      } catch (e: PackageManager.NameNotFoundException) {
+        null
+      }
+    }
+    fun bytes(type: Int, start: Long, end: Long, uid: Int): Long {
+      var total = 0L
+      try {
+        val stats = nsm.queryDetailsForUid(type, null, start, end, uid) // null = all mobile networks
+        val bucket = NetworkStats.Bucket()
+        while (stats.hasNextBucket()) {
+          stats.getNextBucket(bucket)
+          total += bucket.rxBytes + bucket.txBytes
+        }
+        stats.close()
+      } catch (e: Exception) {
+        // No counters for this network type (e.g. no SIM): count nothing.
+      }
+      return total
+    }
+    val now = System.currentTimeMillis()
+    return (0 until bounds.size - 1).map { i ->
+      val start = bounds[i]
+      val end = minOf(bounds[i + 1], now)
+      val out = HashMap<String, Map<String, Double>>()
+      if (end > start) {
+        for ((pkg, uid) in uids) {
+          val mobile = bytes(ConnectivityManager.TYPE_MOBILE, start, end, uid)
+          val wifi = bytes(ConnectivityManager.TYPE_WIFI, start, end, uid)
+          if (mobile + wifi > 0) out[pkg] = mapOf("mobile" to mobile.toDouble(), "wifi" to wifi.toDouble())
+        }
+      }
+      out
+    }
   }
 
   private companion object {

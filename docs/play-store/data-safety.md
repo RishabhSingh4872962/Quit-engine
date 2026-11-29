@@ -76,6 +76,7 @@ to "Optional".
 - The journal (urge triggers and strength, promises, moods, notes) never leaves the phone and is not in the backup.
 - "Count in browsers" and "Block adult sites" read web addresses on the phone only; never log, store or send them (it would be Web browsing history).
 - "Pause before opening" reasons, open counts and check-in closes stay on the phone (like reel counts).
+- The Screen time card's per-app mobile data and the ₹ rate stay on the phone; never send them anywhere.
   Analytics only gets `pledge_made` / `checkin_done` with no parameters.
 - Don't add RevenueCat customer attributes (email, name) or ad-ID integrations. Either one would add Personal info or
   Device ID rows for RevenueCat.

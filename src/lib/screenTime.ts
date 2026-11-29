@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
+import { useMMKVNumber } from 'react-native-mmkv';
 import ScreenTime from '../../modules/screen-time';
+import { storage } from './storage';
 import { reportError } from './telemetry';
 
 /**
@@ -13,7 +15,14 @@ export const screenTimeAvailable = Platform.OS === 'android' && ScreenTime !== n
 export interface DayUsage {
   start: number; // local midnight, epoch ms
   byApp: Record<string, number>; // package id -> ms in the foreground
+  data?: Record<string, { mobile: number; wifi: number }>; // package id -> bytes (whole app)
 }
+
+/** ₹ per GB of mobile data the person pays (0 = show GB only). On the phone only. */
+const DATA_RATE_KEY = 'screenTime.dataRate';
+export const DATA_RATE_OPTIONS = [0, 5, 10, 20] as const;
+export const useDataRate = () => useMMKVNumber(DATA_RATE_KEY, storage)[0] ?? 0;
+export const setDataRate = (rupeesPerGb: number) => storage.set(DATA_RATE_KEY, rupeesPerGb);
 
 /** Local midnights for the last `days` days (oldest first), plus the coming midnight. */
 function dayBoundaries(days: number): number[] {
@@ -34,8 +43,14 @@ export const openUsageAccessSettings = () => ScreenTime?.openUsageAccessSettings
 async function readUsage(packages: string[], days: number): Promise<DayUsage[] | null> {
   if (!ScreenTime?.hasUsageAccess()) return null;
   const bounds = dayBoundaries(days);
-  const perDay = await ScreenTime.getForegroundTime(packages, bounds);
-  return perDay.map((byApp, i) => ({ start: bounds[i], byApp }));
+  const [perDay, data] = await Promise.all([
+    ScreenTime.getForegroundTime(packages, bounds),
+    ScreenTime.getDataUsage(packages, bounds).catch((e: unknown) => {
+      reportError(e, 'data usage');
+      return [];
+    }),
+  ]);
+  return perDay.map((byApp, i) => ({ start: bounds[i], byApp, data: data[i] }));
 }
 
 /**
